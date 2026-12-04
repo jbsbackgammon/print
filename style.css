@@ -96,10 +96,9 @@ main { padding: 0; }
 .printed-form text {
   text-anchor: middle;
   dominant-baseline: central;
-  font-weight: 700;
-  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  font-weight: var(--font-weight-action);
+  font-family: var(--font-family);
 }
-.printed-form .form-english { font-family: Arial, "Noto Sans JP", sans-serif; }
 .editor-left {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

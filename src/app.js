@@ -30,7 +30,7 @@ function lastSlotFor(mode) {
 const channel = WORK_SLOTS.includes(requestedChannel) ? requestedChannel : lastSlotFor(mode);
 const STORAGE_KEY = storageKeyFor(mode, channel);
 const SAVED_SETTINGS_KEY = historyKeyFor(mode);
-const DATA_VERSION = 6;
+const DATA_VERSION = 7;
 const BRACKET_SIZES = [4, 8, 16, 32];
 const BUILD_VERSION = '__BUILD_VERSION__';
 
@@ -56,7 +56,7 @@ const defaultTournament = (size = 8) => ({
 
 const newScreenId = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
 const defaultEntry = () => ({ id: newScreenId(), date: '', title: '' });
-const defaultTeam = () => ({ id: newScreenId(), count: 3, event: 'BACKGAMMON CLASSIC 2026', title: '例会対抗戦' });
+const defaultTeam = () => ({ id: newScreenId(), count: 3, title: 'BACKGAMMON CLASSIC 2026 例会対抗戦' });
 const SCREEN_FACTORIES = { qr: defaultNotice, tournament: defaultTournament, entry: defaultEntry, team: defaultTeam };
 
 const defaultState = () => ({
@@ -313,7 +313,7 @@ function renderFormEditors() {
           <select id="form-${index}-count" data-form-key="count">
             ${[3, 5].map(n => `<option value="${n}"${n === screen.count ? ' selected' : ''}>${n}人団体</option>`).join('')}
           </select>
-        </div>` + formInput(index, 'event', '大会名', screen.event) + formInput(index, 'title', 'タイトル', screen.title);
+        </div>` + formInput(index, 'title', 'タイトル', screen.title);
     card.innerHTML = `${screenSidebar(index)}<div class="editor-body form-editor-body">${fields}</div>`;
     $$('[data-form-key]', card).forEach(el => {
       const key = el.dataset.formKey;
@@ -561,8 +561,7 @@ function teamForm(screen) {
   }
   for (const y of [headerTop,headerBottom,summaryBottom]) s+=formLine(left,y,right,y,stroke);
   for(let i=0;i<=positions.length;i++) s+=formLine(left,rosterTop+i*row,right,rosterTop+i*row,stroke);
-  s+=formText(mid,top+16,screen.event,24.6,{fill:'#fff',max:width-16,english:true})
-    +formText(mid,top+41,screen.title,24.6,{fill:'#fff',max:width-16});
+  s+=formText(mid,(top+titleBottom)/2,screen.title,24.6,{fill:'#fff',max:width-16});
   ['勝敗','チーム','試合','チーム','勝敗'].forEach((label,i)=>{s+=formText(cx(i),(headerTop+headerBottom)/2,label,24.6,{max:xs[i+1]-xs[i]-6});});
   const jpSize=screen.count===5?21:24.6, enSize=screen.count===5?10.5:12.3;
   positions.forEach(([jp,en],i)=>{
@@ -956,7 +955,7 @@ function normalizeState(raw) {
     })),
     teams: (Array.isArray(raw.teams) && raw.teams.length ? raw.teams : [defaultTeam()]).map(t => ({
       id: t?.id || newScreenId(), count: Number(t?.count) === 5 ? 5 : 3,
-      event: String(t?.event ?? ''), title: String(t?.title ?? '')
+      title: [t?.event, t?.title].map(v => String(v ?? '').trim()).filter(Boolean).join(' ')
     }))
   };
 }
