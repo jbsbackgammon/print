@@ -474,14 +474,19 @@ function fitPreviewText() {
 
 function updatePreviewZoom() {
   const style = getComputedStyle(previewAreaEl);
-  const available = Math.max(1, previewAreaEl.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+  const pixels = value => parseFloat(value) || 0;
+  const available = Math.max(1, previewAreaEl.clientWidth - pixels(style.paddingLeft) - pixels(style.paddingRight));
+  const nav = $('.preview-nav', previewAreaEl);
+  const availableHeight = Math.max(1, previewAreaEl.clientHeight - pixels(style.paddingTop) - pixels(style.paddingBottom)
+    - (nav ? nav.offsetHeight + pixels(style.rowGap) : 0));
   const previewScale = 0.60;
   $$('.preview-page-wrap:not(.preview-page-hidden)', previewAreaEl).forEach(wrap => {
     const page = $('.a4-page', wrap);
     if (!page) return;
     wrap.style.zoom = '1';
-    const width = page.getBoundingClientRect().width;
-    const zoom = Math.min(previewScale, available / width);
+    const { width, height } = page.getBoundingClientRect();
+    if (!width || !height) return;
+    const zoom = Math.min(previewScale, available / width, availableHeight / height);
     wrap.style.zoom = String(zoom);
   });
 }

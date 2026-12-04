@@ -296,6 +296,37 @@ main { padding: 0; }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .toolbar-actions { width: 100%; }
 }
+/* Keep the toolbar and preview in the viewport; only the editor scrolls. */
+@media screen {
+  html, body { height: 100%; overflow: hidden; }
+  main { height: 100vh; height: 100dvh; }
+  .control-panel {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+  }
+  .workspace { min-height: 0; overflow: hidden; }
+  .editor-section {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  .preview-section { min-height: 0; height: 100%; }
+  .jbsui .preview-area {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    grid-auto-rows: max-content;
+  }
+}
+@media screen and (max-width: 800px) {
+  .workspace { grid-template-rows: minmax(0, 45fr) minmax(0, 55fr); }
+  .workspace .preview-section { grid-row: 1; }
+  .workspace .editor-section { grid-row: 2; }
+  .workspace.tournament-mode { grid-template-rows: minmax(0, 1fr); }
+}
+
 @media print {
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
   .global-controls, .editor-section, .notice-editors, .preview-nav, .add-notice-row, #settingsDialog { display: none !important; }
