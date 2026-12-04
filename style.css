@@ -89,6 +89,17 @@ main { padding: 0; }
   align-items: start;
 }
 .tournament-editor-body > * { min-width: 0; }
+.form-editor-body { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.form-editor-body > * { min-width: 0; }
+.a4-page.form-sheet { display: block; padding: 0; }
+.printed-form { display: block; width: 100%; height: 100%; }
+.printed-form text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-weight: 700;
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+}
+.printed-form .form-english { font-family: Arial, "Noto Sans JP", sans-serif; }
 .editor-left {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -151,7 +162,7 @@ main { padding: 0; }
   font-variant-numeric: tabular-nums;
 }
 /* Keep mode-specific controls hidden despite their shared display rules. */
-#pageFormat[hidden], #bracketOrientation[hidden] { display: none !important; }
+#pageFormat[hidden], #bracketOrientation[hidden], #fixedLandscape[hidden] { display: none !important; }
 
 /* Tournament-print uses the same full A4 sheet as QR notices, with an
    internal 8mm margin matching the original print page margin. */
@@ -300,7 +311,7 @@ main { padding: 0; }
   .color-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 460px) {
-  .tournament-editor-body { grid-template-columns: minmax(0, 1fr); }
+  .tournament-editor-body, .form-editor-body { grid-template-columns: minmax(0, 1fr); }
   .editor-left { grid-template-columns: minmax(0, 1fr); }
   .editor-title, .editor-image, .editor-url, .editor-description, .editor-colors { grid-column: 1; grid-row: auto; }
   .color-row { grid-template-columns: minmax(0, 1fr); }

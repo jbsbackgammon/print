@@ -1,5 +1,8 @@
 const WORK_SLOTS = ['1', '2', '3'];
-const DOCUMENT_MODES = ['qr', 'tournament'];
+const DOCUMENT_MODES = ['qr', 'tournament', 'entry', 'team'];
+const MODE_LABELS = { qr: 'QR掲示', tournament: 'トーナメント用紙', entry: '出場申込用紙', team: '団体戦オーダー表' };
+const MODE_FILES = { qr: 'notice', tournament: 'tournament-print', entry: 'entry-registration', team: 'team-order' };
+const MODE_COLLECTIONS = { qr: 'notices', tournament: 'tournaments', entry: 'entries', team: 'teams' };
 const params = new URLSearchParams(location.search);
 const legacyStorageKey = slot => slot === '1' ? 'notice-tool-state-v1' : `notice-tool-state-v1-channel-${slot}`;
 const storageKeyFor = (mode, slot) => `jbs-notice-work-${mode}-${slot}`;
@@ -27,7 +30,7 @@ function lastSlotFor(mode) {
 const channel = WORK_SLOTS.includes(requestedChannel) ? requestedChannel : lastSlotFor(mode);
 const STORAGE_KEY = storageKeyFor(mode, channel);
 const SAVED_SETTINGS_KEY = historyKeyFor(mode);
-const DATA_VERSION = 5;
+const DATA_VERSION = 6;
 const BRACKET_SIZES = [4, 8, 16, 32];
 const BUILD_VERSION = '__BUILD_VERSION__';
 
@@ -51,11 +54,18 @@ const defaultTournament = (size = 8) => ({
   title: ''
 });
 
+const newScreenId = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+const defaultEntry = () => ({ id: newScreenId(), date: '', title: '' });
+const defaultTeam = () => ({ id: newScreenId(), count: 3, event: 'BACKGAMMON CLASSIC 2026', title: '例会対抗戦' });
+const SCREEN_FACTORIES = { qr: defaultNotice, tournament: defaultTournament, entry: defaultEntry, team: defaultTeam };
+
 const defaultState = () => ({
   version: DATA_VERSION,
   settings: { mode: 'qr', orientation: 'portrait', layout: 'single', bracketOrientation: 'portrait' },
   notices: [defaultNotice()],
-  tournaments: [defaultTournament()]
+  tournaments: [defaultTournament()],
+  entries: [defaultEntry()],
+  teams: [defaultTeam()]
 });
 
 let state = loadLocalState();
@@ -65,6 +75,7 @@ let currentPreviewPage = 0;
 const pageFormatEl = $('#pageFormat');
 const documentModeEl = $('#documentMode');
 const bracketOrientationEl = $('#bracketOrientation');
+const fixedLandscapeEl = $('#fixedLandscape');
 const noticeEditorsEl = $('#noticeEditors');
 const previewAreaEl = $('#previewArea');
 const pageCountEl = $('#pageCount');
@@ -85,15 +96,17 @@ async function boot() {
 }
 
 function isTournament() { return state.settings.mode === 'tournament'; }
-function activeScreens() { return isTournament() ? state.tournaments : state.notices; }
+function isFormMode() { return mode === 'entry' || mode === 'team'; }
+function activeScreens() { return state[MODE_COLLECTIONS[mode]]; }
 
 function syncPageFormat() {
   const tournament = isTournament();
   documentModeEl.value = state.settings.mode;
   pageFormatEl.value = `${state.settings.orientation}:${state.settings.layout}`;
   bracketOrientationEl.value = state.settings.bracketOrientation;
-  pageFormatEl.hidden = tournament;
+  pageFormatEl.hidden = mode !== 'qr';
   bracketOrientationEl.hidden = !tournament;
+  fixedLandscapeEl.hidden = !isFormMode();
 }
 
 function bindGlobalEvents() {
@@ -109,7 +122,7 @@ function bindGlobalEvents() {
   });
   $('#closeSettings').addEventListener('click', () => $('#settingsDialog').close());
   documentModeEl.addEventListener('change', () => {
-    const next = documentModeEl.value === 'tournament' ? 'tournament' : 'qr';
+    const next = DOCUMENT_MODES.includes(documentModeEl.value) ? documentModeEl.value : 'qr';
     if (next !== mode && !switchWorkspace(next, lastSlotFor(next))) documentModeEl.value = mode;
   });
   bracketOrientationEl.addEventListener('change', () => {
@@ -123,8 +136,8 @@ function bindGlobalEvents() {
     commit();
   });
   $('#addNotice').addEventListener('click', () => {
-    activeScreens().push(isTournament() ? defaultTournament() : defaultNotice());
-    if (isTournament()) currentPreviewPage = activeScreens().length - 1;
+    activeScreens().push(SCREEN_FACTORIES[mode]());
+    if (mode !== 'qr') currentPreviewPage = activeScreens().length - 1;
     commit();
     requestAnimationFrame(() => $$('.editor-card').at(-1)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   });
@@ -177,6 +190,10 @@ function renderEditors() {
   noticeEditorsEl.innerHTML = '';
   if (isTournament()) {
     renderTournamentEditors();
+    return;
+  }
+  if (isFormMode()) {
+    renderFormEditors();
     return;
   }
   state.notices.forEach((notice, index) => {
@@ -277,6 +294,47 @@ function renderTournamentEditors() {
   });
 }
 
+function formInput(index, key, label, value) {
+  return `<div class="jbsui-field">
+    <label for="form-${index}-${key}">${label}</label>
+    <input type="text" id="form-${index}-${key}" data-form-key="${key}" value="${escapeAttr(value)}">
+  </div>`;
+}
+
+function renderFormEditors() {
+  activeScreens().forEach((screen, index) => {
+    const card = document.createElement('article');
+    card.className = 'editor-card';
+    card.dataset.id = screen.id;
+    const fields = mode === 'entry'
+      ? formInput(index, 'date', '日付', screen.date) + formInput(index, 'title', 'トーナメント', screen.title)
+      : `<div class="jbsui-field">
+          <label for="form-${index}-count">団体人数</label>
+          <select id="form-${index}-count" data-form-key="count">
+            ${[3, 5].map(n => `<option value="${n}"${n === screen.count ? ' selected' : ''}>${n}人団体</option>`).join('')}
+          </select>
+        </div>` + formInput(index, 'event', '大会名', screen.event) + formInput(index, 'title', 'タイトル', screen.title);
+    card.innerHTML = `${screenSidebar(index)}<div class="editor-body form-editor-body">${fields}</div>`;
+    $('[data-form-key]', card).forEach(el => {
+      const key = el.dataset.formKey;
+      el.addEventListener(key === 'count' ? 'change' : 'input', () => {
+        screen[key] = key === 'count' ? (Number(el.value) === 5 ? 5 : 3) : el.value;
+        currentPreviewPage = index;
+        renderPreview();
+        saveLocalState();
+      });
+    });
+    card.addEventListener('focusin', () => {
+      if (currentPreviewPage !== index) {
+        currentPreviewPage = index;
+        renderPreview();
+      }
+    });
+    bindScreenActions(card, index);
+    noticeEditorsEl.append(card);
+  });
+}
+
 function bindEditorCard(card, index) {
   $$('[data-key]:not(.color-code)', card).forEach(el => {
     const eventName = el.matches('select') ? 'change' : 'input';
@@ -328,13 +386,13 @@ function bindScreenActions(card, index) {
     const copy = typeof structuredClone === 'function' ? structuredClone(screens[index]) : JSON.parse(JSON.stringify(screens[index]));
     copy.id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
     screens.splice(index + 1, 0, copy);
-    if (isTournament()) currentPreviewPage = index + 1;
+    if (mode !== 'qr') currentPreviewPage = index + 1;
     commit();
   });
   $('.delete', card).addEventListener('click', () => {
     if (screens.length <= 1) return;
     screens.splice(index, 1);
-    if (isTournament()) currentPreviewPage = Math.min(index, screens.length - 1);
+    if (mode !== 'qr') currentPreviewPage = Math.min(index, screens.length - 1);
     commit();
   });
 }
@@ -344,7 +402,7 @@ function moveNotice(index, delta) {
   const target = index + delta;
   if (target < 0 || target >= screens.length) return;
   [screens[index], screens[target]] = [screens[target], screens[index]];
-  if (isTournament()) currentPreviewPage = target;
+  if (mode !== 'qr') currentPreviewPage = target;
   commit();
 }
 
@@ -352,6 +410,10 @@ function renderPreview() {
   previewAreaEl.innerHTML = '';
   if (isTournament()) {
     renderTournamentPreview();
+    return;
+  }
+  if (isFormMode()) {
+    renderFormPreview();
     return;
   }
   const perPage = state.settings.layout === 'split' ? 2 : 1;
@@ -436,6 +498,105 @@ function renderTournamentPreview() {
   updatePrintPageRule();
   requestAnimationFrame(() => {
     fitPreviewText();
+    updatePreviewZoom();
+  });
+}
+
+
+/* Vector templates measured from the supplied A4 landscape PDFs.
+   Coordinates use the original 842 x 595 point page. */
+function formSvg(content, label) {
+  return `<svg class="printed-form" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 842 595" role="img" aria-label="${label}">${content}</svg>`;
+}
+function formRect(x, y, w, h, fill) {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+}
+function formLine(x1, y1, x2, y2, width) {
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${width}"/>`;
+}
+function formText(x, y, value, size, { fill = '#000', english = false, max = 0 } = {}) {
+  return `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}"${english ? ' class="form-english"' : ''}${max ? ` data-fit-width="${max}"` : ''}>${escapeHtml(value)}</text>`;
+}
+function entryForm(screen) {
+  const xs = [50.875, 201.625, 299.875, 398.125, 496.375, 594.625, 692.875, 791.125];
+  const y = 53.625, row = 48, bottom = y + row * 10;
+  const cx = i => (xs[i] + xs[i + 1]) / 2;
+  let s = formRect(xs[0], y, xs[1]-xs[0], row, '#000')
+    + formRect(xs[1], y, xs[2]-xs[1], row, '#b7b7b7')
+    + formRect(xs[3], y, xs[4]-xs[3], row, '#b7b7b7')
+    + formRect(xs[0], y+row, xs[7]-xs[0], row, '#d9d9d9');
+  xs.forEach((x,i) => { s += formLine(x, (i===5 || i===6) ? y+row : y, x, bottom, .75); });
+  for (let i=0;i<=10;i++) s += formLine(xs[0], y+i*row, xs[7], y+i*row, .75);
+  const bilingual = (i, rowIndex, jp, en, white=false, size=13.6) =>
+    formText(cx(i), y+rowIndex*row+18, jp, size, {fill:white?'#fff':'#000',max:xs[i+1]-xs[i]-8})
+    + formText(cx(i), y+rowIndex*row+32, en, 9.8, {fill:white?'#fff':'#000',english:true,max:xs[i+1]-xs[i]-8});
+  s += bilingual(0,0,'エントリーシート','Entry registration',true)
+    + bilingual(1,0,'日付','Date')
+    + bilingual(3,0,'トーナメント','Tournament',false,11.7)
+    + bilingual(0,1,'氏名','Name')
+    + bilingual(1,1,'氏名よみ','Japanese Name')
+    + bilingual(2,1,'会員種別','Membership Type')
+    + bilingual(5,1,'料金','Entry Fee')
+    + formText(cx(6), y+row*1.5, '返金・備考', 13.6)
+    + formText(cx(2), y+row/2, screen.date, 13.6, {max:xs[3]-xs[2]-10})
+    + formText((xs[4]+xs[7])/2, y+row/2, screen.title, 13.6, {max:xs[7]-xs[4]-10});
+  return formSvg(s, '出場申込用紙');
+}
+
+function teamForm(screen) {
+  const xs = [50.1045,139.3558,376.3743,465.6257,702.6442,791.8956];
+  const left=xs[0], right=xs[5], width=right-left;
+  const top=64.9145, titleBottom=121.6571, headerTop=134.0695, headerBottom=163.0319;
+  const summaryBottom=251.6922, rosterTop=264.1046, rosterBottom=530.0854;
+  const positions = screen.count === 5
+    ? [['大将','Captain'],['副将','Vice-Captain'],['中堅','Middle'],['次鋒','Second Lead'],['先鋒','Lead']]
+    : [['大将','Captain'],['副将','Vice-Captain'],['先鋒','Lead']];
+  const cx=i=>(xs[i]+xs[i+1])/2, mid=(left+right)/2;
+  const row=(rosterBottom-rosterTop)/positions.length, stroke=1.7732;
+  let s=formRect(left,top,width,titleBottom-top,'#000')
+    +formRect(left,headerTop,width,headerBottom-headerTop,'#d9d9d9')
+    +formRect(xs[2],rosterTop,xs[3]-xs[2],rosterBottom-rosterTop,'#d9d9d9');
+  for (const x of xs) {
+    s+=formLine(x,headerTop,x,summaryBottom,stroke)+formLine(x,rosterTop,x,rosterBottom,stroke);
+  }
+  for (const y of [headerTop,headerBottom,summaryBottom]) s+=formLine(left,y,right,y,stroke);
+  for(let i=0;i<=positions.length;i++) s+=formLine(left,rosterTop+i*row,right,rosterTop+i*row,stroke);
+  s+=formText(mid,top+16,screen.event,24.6,{fill:'#fff',max:width-16,english:true})
+    +formText(mid,top+41,screen.title,24.6,{fill:'#fff',max:width-16});
+  ['勝敗','チーム','試合','チーム','勝敗'].forEach((label,i)=>{s+=formText(cx(i),(headerTop+headerBottom)/2,label,24.6,{max:xs[i+1]-xs[i]-6});});
+  const jpSize=screen.count===5?21:24.6, enSize=screen.count===5?10.5:12.3;
+  positions.forEach(([jp,en],i)=>{
+    const y=rosterTop+(i+.5)*row;
+    s+=formText(cx(2),y-enSize/2,jp,jpSize)
+      +formText(cx(2),y+jpSize/2,en,enSize,{english:true,max:xs[3]-xs[2]-6});
+  });
+  return formSvg(s, '団体戦オーダー表');
+}
+
+function renderFormPreview() {
+  const screens=activeScreens();
+  currentPreviewPage=Math.max(0,Math.min(currentPreviewPage,screens.length-1));
+  pageCountEl.textContent=`${screens.length}ページ`;
+  renderPreviewNav(screens.length);
+  screens.forEach((screen,index)=>{
+    const wrap=document.createElement('div');
+    wrap.className=`preview-page-wrap${index===currentPreviewPage?'':' preview-page-hidden'}`;
+    const page=document.createElement('div');
+    page.className='a4-page landscape form-sheet';
+    page.innerHTML=mode==='entry'?entryForm(screen):teamForm(screen);
+    wrap.append(page);
+    previewAreaEl.append(wrap);
+  });
+  updatePrintPageRule();
+  // Apply text fitting to vector labels without altering table geometry.
+  requestAnimationFrame(()=>{
+    $('[data-fit-width]',previewAreaEl).forEach(el=>{
+      const max=Number(el.dataset.fitWidth);
+      if(el.getComputedTextLength()>max){
+        el.setAttribute('textLength',String(max));
+        el.setAttribute('lengthAdjust','spacingAndGlyphs');
+      }
+    });
     updatePreviewZoom();
   });
 }
@@ -595,7 +756,7 @@ function updatePreviewZoom() {
 }
 
 function updatePrintPageRule() {
-  const orientation = isTournament() ? state.settings.bracketOrientation : state.settings.orientation;
+  const orientation = isFormMode() ? 'landscape' : isTournament() ? state.settings.bracketOrientation : state.settings.orientation;
   printPageStyleEl.textContent = `@page { size: A4 ${orientation}; margin: 0; }`;
 }
 
@@ -632,7 +793,7 @@ function printPdf() {
     .replace(/\s+/g, ' ')
     .trim();
 
-  document.title = isTournament()
+  document.title = isFormMode() ? `${MODE_LABELS[mode]}${safeTitle ? `_${safeTitle}` : ''}` : isTournament()
     ? `tournament-print_${safeTitle || `${state.tournaments[0].size}枠_${state.settings.bracketOrientation === 'landscape' ? 'A4横' : 'A4縦'}`}`
     : safeTitle ? `notice_${safeTitle}` : 'notice';
 
@@ -686,6 +847,11 @@ function savedLabel(entry) {
     const orientation = entry.state.settings.bracketOrientation === 'landscape' ? 'A4横' : 'A4縦';
     return `${date}｜トーナメント用紙 ${label || `${size}枠 ${orientation}`}`;
   }
+  if (importedMode(entry.state) === 'entry' || importedMode(entry.state) === 'team') {
+    const kind = importedMode(entry.state);
+    const first = entry.state[MODE_COLLECTIONS[kind]]?.[0];
+    return `${date}｜${MODE_LABELS[kind]} ${first?.title || (kind === 'team' ? `${first?.count || 3}人団体` : first?.date || '')}`.trim();
+  }
   return `${date}｜${title}`;
 }
 
@@ -728,7 +894,7 @@ function exportJson() {
   const blob = new Blob([data], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${isTournament() ? 'tournament-print' : 'notice'}_${timestamp()}.json`;
+  a.download = `${MODE_FILES[mode]}_${timestamp()}.json`;
   document.body.append(a);
   a.click();
   a.remove();
@@ -741,9 +907,9 @@ async function importJson(event) {
   if (!file) return;
   try {
     const parsed = JSON.parse(await file.text());
-    if (!hasModeData(parsed, importedMode(parsed))) throw new Error('掲示物の設定データではありません。');
+    if (!hasModeData(parsed, importedMode(parsed))) throw new Error('運用書類の設定データではありません。');
     if (importedMode(parsed) !== mode) {
-      throw new Error(`${importedMode(parsed) === 'tournament' ? 'トーナメント用紙' : 'QR掲示'}を選択してから取り込んでください。`);
+      throw new Error(`${MODE_LABELS[importedMode(parsed)]}を選択してから取り込んでください。`);
     }
     state = normalizeForMode(parsed, mode);
     currentPreviewPage = 0;
@@ -763,7 +929,7 @@ function normalizeState(raw) {
   return {
     version: DATA_VERSION,
     settings: {
-      mode: raw.settings?.mode === 'tournament' ? 'tournament' : 'qr',
+      mode: importedMode(raw),
       bracketOrientation: raw.settings?.bracketOrientation === 'landscape' ? 'landscape' : 'portrait',
       orientation: raw.settings?.orientation === 'landscape' ? 'landscape' : 'portrait',
       layout: raw.settings?.layout === 'split' ? 'split' : 'single'
@@ -784,12 +950,19 @@ function normalizeState(raw) {
       id: t?.id || defaultTournament().id,
       size: BRACKET_SIZES.includes(Number(t?.size)) ? Number(t.size) : 8,
       title: String(t?.title ?? '')
+    })),
+    entries: (Array.isArray(raw.entries) && raw.entries.length ? raw.entries : [defaultEntry()]).map(e => ({
+      id: e?.id || newScreenId(), date: String(e?.date ?? ''), title: String(e?.title ?? '')
+    })),
+    teams: (Array.isArray(raw.teams) && raw.teams.length ? raw.teams : [defaultTeam()]).map(t => ({
+      id: t?.id || newScreenId(), count: Number(t?.count) === 5 ? 5 : 3,
+      event: String(t?.event ?? ''), title: String(t?.title ?? '')
     }))
   };
 }
 
 function importedMode(raw) {
-  return raw?.settings?.mode === 'tournament' ? 'tournament' : 'qr';
+  return DOCUMENT_MODES.includes(raw?.settings?.mode) ? raw.settings.mode : 'qr';
 }
 
 function hasModeData(raw, mode) {
@@ -798,10 +971,14 @@ function hasModeData(raw, mode) {
     return (Array.isArray(raw.tournaments) && raw.tournaments.length > 0)
       || (Number(raw.version || 1) < 4 && BRACKET_SIZES.includes(Number(raw.settings?.bracketSize)));
   }
-  return Array.isArray(raw.notices) && raw.notices.length > 0;
+  const screens = raw[MODE_COLLECTIONS[mode]];
+  return Array.isArray(screens) && screens.length > 0;
 }
 
 function projectState(value, mode) {
+  if (mode === 'entry' || mode === 'team') return {
+    version: DATA_VERSION, settings: { mode }, [MODE_COLLECTIONS[mode]]: value[MODE_COLLECTIONS[mode]]
+  };
   if (mode === 'tournament') {
     return {
       version: DATA_VERSION,
@@ -825,7 +1002,7 @@ function normalizeForMode(raw, mode) {
 function loadLocalState() {
   try {
     const own = readJson(STORAGE_KEY);
-    const legacy = readJson(legacyStorageKey(channel));
+    const legacy = mode === 'qr' || mode === 'tournament' ? readJson(legacyStorageKey(channel)) : null;
     return normalizeForMode(own || legacy || defaultState(), mode);
   } catch {
     return normalizeForMode(defaultState(), mode);

@@ -19,9 +19,11 @@
         <div class="toolbar-actions jbsui-actions">
           <button type="button" id="printPdf" class="jbsui-button jbsui-button--primary jbsui-button--primary-action">PDF出力</button>
           <span class="jbsui-divider" aria-hidden="true"></span>
-          <select id="documentMode" class="jbsui-select jbsui-action-select" aria-label="掲示物の種類">
+          <select id="documentMode" class="jbsui-select jbsui-action-select" aria-label="書類の種類">
             <option value="qr">QR掲示</option>
             <option value="tournament">トーナメント用紙</option>
+            <option value="entry">出場申込用紙</option>
+            <option value="team">団体戦オーダー表</option>
           </select>
           <select id="channelSelect" class="jbsui-select jbsui-action-select" aria-label="作業切替">
             <option value="1">作業1</option>
@@ -30,6 +32,9 @@
           </select>
           <select id="bracketOrientation" class="jbsui-select jbsui-action-select" aria-label="トーナメント用紙の向き" hidden>
             <option value="portrait">A4縦</option>
+            <option value="landscape">A4横</option>
+          </select>
+          <select id="fixedLandscape" class="jbsui-select jbsui-action-select" aria-label="用紙の向き" hidden disabled>
             <option value="landscape">A4横</option>
           </select>
           <select id="pageFormat" class="jbsui-select jbsui-action-select" aria-label="用紙・レイアウト">
