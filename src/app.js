@@ -547,7 +547,13 @@ function teamForm(screen) {
   const xs = [50.1045,139.3558,376.3743,465.6257,702.6442,791.8956];
   const left=xs[0], right=xs[5], width=right-left;
   const top=64.9145, titleBottom=121.6571, headerTop=134.0695, headerBottom=163.0319;
-  const summaryBottom=251.6922, rosterTop=264.1046, rosterBottom=530.0854;
+  const rosterBottom=530.0854, sectionGap=12.4124;
+  // Keep the original three-player template. For five players, share
+  // the available writing space equally across the team and five player rows.
+  const summaryBottom=screen.count === 5
+    ? headerBottom+(rosterBottom-headerBottom-sectionGap)/6
+    : 251.6922;
+  const rosterTop=screen.count === 5 ? summaryBottom+sectionGap : 264.1046;
   const positions = screen.count === 5
     ? [['大将','Captain'],['副将','Vice-Captain'],['中堅','Middle'],['次鋒','Second Lead'],['先鋒','Lead']]
     : [['大将','Captain'],['副将','Vice-Captain'],['先鋒','Lead']];
