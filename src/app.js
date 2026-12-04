@@ -308,12 +308,12 @@ function renderFormEditors() {
     card.dataset.id = screen.id;
     const fields = mode === 'entry'
       ? formInput(index, 'date', '日付', screen.date) + formInput(index, 'title', 'トーナメント', screen.title)
-      : `<div class="jbsui-field">
+      : formInput(index, 'title', 'タイトル', screen.title) + `<div class="jbsui-field">
           <label for="form-${index}-count">団体人数</label>
           <select id="form-${index}-count" data-form-key="count">
             ${[3, 5].map(n => `<option value="${n}"${n === screen.count ? ' selected' : ''}>${n}人団体</option>`).join('')}
           </select>
-        </div>` + formInput(index, 'title', 'タイトル', screen.title);
+        </div>`;
     card.innerHTML = `${screenSidebar(index)}<div class="editor-body form-editor-body">${fields}</div>`;
     $$('[data-form-key]', card).forEach(el => {
       const key = el.dataset.formKey;
