@@ -17,15 +17,11 @@
     <section class="control-panel" aria-label="掲示物設定">
       <div class="global-controls jbsui-panel">
         <label class="jbsui-field compact">
-          <select id="orientation" class="jbsui-select jbsui-action-select" aria-label="A4向き">
-            <option value="portrait">A4縦</option>
-            <option value="landscape">A4横</option>
-          </select>
-        </label>
-        <label class="jbsui-field compact layout-field">
-          <select id="layoutMode" class="jbsui-select jbsui-action-select" aria-label="レイアウト">
-            <option value="single">1面</option>
-            <option value="split">2分割</option>
+          <select id="pageFormat" class="jbsui-select jbsui-action-select" aria-label="用紙・レイアウト">
+            <option value="portrait:single">A4縦・1面</option>
+            <option value="portrait:split">A4縦・2分割</option>
+            <option value="landscape:single">A4横・1面</option>
+            <option value="landscape:split">A4横・2分割</option>
           </select>
         </label>
         <div class="toolbar-actions jbsui-actions">

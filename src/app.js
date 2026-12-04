@@ -26,8 +26,7 @@ let state = loadLocalState();
 let imageFiles = [];
 let currentPreviewPage = 0;
 
-const orientationEl = $('#orientation');
-const layoutModeEl = $('#layoutMode');
+const pageFormatEl = $('#pageFormat');
 const noticeEditorsEl = $('#noticeEditors');
 const previewAreaEl = $('#previewArea');
 const pageCountEl = $('#pageCount');
@@ -36,20 +35,21 @@ const printPageStyleEl = $('#printPageStyle');
 boot();
 
 async function boot() {
-  orientationEl.value = state.settings.orientation;
-  layoutModeEl.value = state.settings.layout;
+  syncPageFormat();
   bindGlobalEvents();
   await loadImageFiles();
   renderAll();
 }
 
+function syncPageFormat() {
+  pageFormatEl.value = `${state.settings.orientation}:${state.settings.layout}`;
+}
+
 function bindGlobalEvents() {
-  orientationEl.addEventListener('change', () => {
-    state.settings.orientation = orientationEl.value;
-    commit();
-  });
-  layoutModeEl.addEventListener('change', () => {
-    state.settings.layout = layoutModeEl.value;
+  pageFormatEl.addEventListener('change', () => {
+    const [orientation, layout] = pageFormatEl.value.split(':');
+    state.settings.orientation = orientation;
+    state.settings.layout = layout;
     commit();
   });
   $('#addNotice').addEventListener('click', () => {
@@ -432,8 +432,7 @@ async function importJson(event) {
   try {
     const parsed = JSON.parse(await file.text());
     state = normalizeState(parsed);
-    orientationEl.value = state.settings.orientation;
-    layoutModeEl.value = state.settings.layout;
+    syncPageFormat();
     commit();
   } catch (error) {
     alert(`JSONを読み込めませんでした。\n${error.message}`);
