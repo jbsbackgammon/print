@@ -315,7 +315,7 @@ function renderFormEditors() {
           </select>
         </div>` + formInput(index, 'event', '大会名', screen.event) + formInput(index, 'title', 'タイトル', screen.title);
     card.innerHTML = `${screenSidebar(index)}<div class="editor-body form-editor-body">${fields}</div>`;
-    $('[data-form-key]', card).forEach(el => {
+    $$('[data-form-key]', card).forEach(el => {
       const key = el.dataset.formKey;
       el.addEventListener(key === 'count' ? 'change' : 'input', () => {
         screen[key] = key === 'count' ? (Number(el.value) === 5 ? 5 : 3) : el.value;
@@ -590,7 +590,7 @@ function renderFormPreview() {
   updatePrintPageRule();
   // Apply text fitting to vector labels without altering table geometry.
   requestAnimationFrame(()=>{
-    $('[data-fit-width]',previewAreaEl).forEach(el=>{
+    $$('[data-fit-width]',previewAreaEl).forEach(el=>{
       const max=Number(el.dataset.fitWidth);
       if(el.getComputedTextLength()>max){
         el.setAttribute('textLength',String(max));
