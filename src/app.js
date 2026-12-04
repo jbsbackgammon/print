@@ -37,6 +37,8 @@ const documentModeEl = $('#documentMode');
 const bracketSizeEl = $('#bracketSize');
 const bracketOrientationEl = $('#bracketOrientation');
 const addNoticeRowEl = $('.add-notice-row');
+const editorSectionEl = $('.editor-section');
+const workspaceEl = $('.workspace');
 const noticeEditorsEl = $('#noticeEditors');
 const previewAreaEl = $('#previewArea');
 const pageCountEl = $('#pageCount');
@@ -65,6 +67,8 @@ function syncPageFormat() {
   bracketOrientationEl.hidden = !tournament;
   noticeEditorsEl.hidden = tournament;
   addNoticeRowEl.hidden = tournament;
+  editorSectionEl.hidden = tournament;
+  workspaceEl.classList.toggle('tournament-mode', tournament);
 }
 
 function bindGlobalEvents() {
@@ -469,14 +473,15 @@ function fitPreviewText() {
 }
 
 function updatePreviewZoom() {
-  const available = Math.max(260, previewAreaEl.clientWidth - 44);
+  const style = getComputedStyle(previewAreaEl);
+  const available = Math.max(1, previewAreaEl.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
   const previewScale = 0.60;
   $$('.preview-page-wrap:not(.preview-page-hidden)', previewAreaEl).forEach(wrap => {
     const page = $('.a4-page', wrap);
     if (!page) return;
     wrap.style.zoom = '1';
     const width = page.getBoundingClientRect().width;
-    const zoom = Math.min(previewScale, (available / width) * previewScale);
+    const zoom = Math.min(previewScale, available / width);
     wrap.style.zoom = String(zoom);
   });
 }

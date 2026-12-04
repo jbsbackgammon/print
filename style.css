@@ -9,7 +9,24 @@ main { padding: 0; }
   min-width: 0;
   margin: 0;
 }
-.preview-section { width: 100%; margin: 0 0 var(--space-8); }
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+}
+.workspace.tournament-mode { grid-template-columns: minmax(0, 1fr); }
+.editor-section {
+  min-width: 0;
+  padding: var(--space-12);
+  container-type: inline-size;
+}
+.editor-section[hidden] { display: none !important; }
+.preview-section {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
 .jbsui .global-controls {
   display: flex;
   flex-wrap: nowrap;
@@ -26,7 +43,6 @@ main { padding: 0; }
   white-space: nowrap;
 }
 .jbsui .toolbar-actions > :not([hidden]) { flex: 0 0 auto; }
-.notice-editors, .add-notice-row { margin-inline: var(--space-12); }
 .add-notice-row { margin-top: var(--space-8); justify-content: center; }
 .notice-editors { display: grid; gap: var(--space-8); }
 .editor-card {
@@ -64,7 +80,7 @@ main { padding: 0; }
 }
 .editor-body {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(260px, 1.55fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
   padding: var(--space-8);
   align-items: stretch;
@@ -93,9 +109,9 @@ main { padding: 0; }
 .editor-description textarea {
   flex: 1 1 auto;
   width: 100%;
-  min-height: 0;
+  min-height: 96px;
   min-width: 0;
-  resize: none;
+  resize: vertical;
   border: var(--width-border) solid var(--color-85);
   border-radius: var(--radius);
   background: var(--color-100);
@@ -109,8 +125,11 @@ main { padding: 0; }
 .editor-description textarea:focus-visible { outline: var(--width-focus-ring) solid var(--color-60); outline-offset: var(--width-focus-ring); }
 .jbsui .preview-area {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   justify-items: center;
   width: 100%;
+  min-height: 100%;
   max-width: none;
   overflow: auto;
 }
@@ -262,22 +281,26 @@ main { padding: 0; }
 .empty-panel { background: #fff; }
 
 
-@media (max-width: 900px) {
-  .editor-body { grid-template-columns: minmax(0, 1fr); }
-  .editor-description textarea { min-height: 96px; resize: vertical; }
+@container (max-width: 660px) {
+  .editor-left { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
+  .editor-title, .editor-image { grid-column: auto; grid-row: auto; }
+  .editor-url, .editor-colors { grid-column: 1 / -1; grid-row: auto; }
+  .color-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 700px) {
-  .notice-editors, .add-notice-row { margin-inline: var(--space-4); }
-  .editor-card { grid-template-columns: 112px minmax(0, 1fr); }
-  .editor-left { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+@container (max-width: 460px) {
+  .editor-left { grid-template-columns: minmax(0, 1fr); }
   .editor-title, .editor-image, .editor-url, .editor-colors { grid-column: 1; grid-row: auto; }
   .color-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 800px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
   .toolbar-actions { width: 100%; }
 }
 @media print {
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-  .global-controls, .notice-editors, .preview-nav, .add-notice-row, #settingsDialog { display: none !important; }
-  main, .control-panel, .preview-section, .preview-area { margin: 0 !important; padding: 0 !important; max-width: none !important; width: auto !important; border: 0 !important; background: #fff !important; display: block !important; }
+  .global-controls, .editor-section, .notice-editors, .preview-nav, .add-notice-row, #settingsDialog { display: none !important; }
+  main, .control-panel, .workspace, .preview-section, .preview-area { margin: 0 !important; padding: 0 !important; max-width: none !important; width: auto !important; border: 0 !important; background: #fff !important; display: block !important; }
+  .jbsui .preview-area { min-height: 0 !important; overflow: visible !important; }
   .preview-page-hidden { position: static !important; left: auto !important; top: auto !important; visibility: visible !important; pointer-events: auto !important; }
   .preview-page-wrap { margin: 0 !important; padding: 0 !important; transform: none !important; zoom: 1 !important; break-after: page; page-break-after: always; }
   .preview-page-wrap:last-child { break-after: auto; page-break-after: auto; }
