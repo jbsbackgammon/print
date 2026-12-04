@@ -16,20 +16,27 @@
   <main>
     <section class="control-panel" aria-label="掲示物設定">
       <div class="global-controls jbsui-panel">
-        <label class="jbsui-field compact">
+        <div class="toolbar-actions jbsui-actions">
+          <button type="button" id="printPdf" class="jbsui-button jbsui-button--primary jbsui-button--primary-action">PDF出力</button>
+          <select id="channelSelect" class="jbsui-select jbsui-action-select" aria-label="作業切替">
+            <option value="1">作業1</option>
+            <option value="2">作業2</option>
+            <option value="3">作業3</option>
+          </select>
+          <span class="jbsui-divider" aria-hidden="true"></span>
+          <button type="button" id="loadSettings" class="jbsui-button">設定呼出</button>
+          <button type="button" id="importJson" class="jbsui-button">JSON取込</button>
+          <input type="file" id="jsonFile" accept="application/json,.json" hidden>
+          <span class="jbsui-divider" aria-hidden="true"></span>
+          <button type="button" id="saveSettings" class="jbsui-button">設定保存</button>
+          <button type="button" id="exportJson" class="jbsui-button">JSON出力</button>
+          <span class="jbsui-divider" aria-hidden="true"></span>
           <select id="pageFormat" class="jbsui-select jbsui-action-select" aria-label="用紙・レイアウト">
             <option value="portrait:single">A4縦・1面</option>
             <option value="portrait:split">A4縦・2分割</option>
             <option value="landscape:single">A4横・1面</option>
             <option value="landscape:split">A4横・2分割</option>
           </select>
-        </label>
-        <div class="toolbar-actions jbsui-actions">
-          <button type="button" id="addNotice" class="jbsui-button jbsui-button--primary">案内追加</button>
-          <button type="button" id="importJson" class="jbsui-button">JSON取込</button>
-          <button type="button" id="exportJson" class="jbsui-button">JSON出力</button>
-          <button type="button" id="printPdf" class="jbsui-button jbsui-button--primary">PDF出力</button>
-          <input type="file" id="jsonFile" accept="application/json,.json" hidden>
         </div>
       </div>
 
@@ -39,9 +46,21 @@
       </section>
 
       <div id="noticeEditors" class="notice-editors"></div>
+      <div class="add-notice-row jbsui-actions">
+        <button type="button" id="addNotice" class="jbsui-button">案内追加</button>
+      </div>
     </section>
   </main>
 
+  <dialog class="jbsui jbsui-dialog jbsui-settings-dialog" id="settingsDialog" aria-labelledby="settingsDialogTitle">
+    <div class="jbsui-dialog-head">
+      <h2 id="settingsDialogTitle">保存した設定</h2>
+      <button type="button" id="closeSettings" class="jbsui-dialog-close" aria-label="閉じる">×</button>
+    </div>
+    <div class="jbsui-saved-settings" id="savedSettings"></div>
+  </dialog>
+
+  <script src="https://jbsbackgammon.github.io/common/ui.js"></script>
   <script src="assets/vendor/qr.js?v=__BUILD_VERSION__"></script>
   <script type="module" src="src/app.js?v=__BUILD_VERSION__"></script>
 </body>

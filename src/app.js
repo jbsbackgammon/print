@@ -1,4 +1,9 @@
-const STORAGE_KEY = 'notice-tool-state-v1';
+const WORK_SLOTS = ['1', '2', '3'];
+const requestedChannel = new URLSearchParams(location.search).get('channel');
+const channel = WORK_SLOTS.includes(requestedChannel) ? requestedChannel : '1';
+const storageKeyFor = slot => slot === '1' ? 'notice-tool-state-v1' : `notice-tool-state-v1-channel-${slot}`;
+const STORAGE_KEY = storageKeyFor(channel);
+const SAVED_SETTINGS_KEY = 'jbs-notice-saved-settings';
 const DATA_VERSION = 2;
 const BUILD_VERSION = '__BUILD_VERSION__';
 
@@ -35,6 +40,7 @@ const printPageStyleEl = $('#printPageStyle');
 boot();
 
 async function boot() {
+  $('#channelSelect').value = channel;
   syncPageFormat();
   bindGlobalEvents();
   await loadImageFiles();
@@ -46,6 +52,25 @@ function syncPageFormat() {
 }
 
 function bindGlobalEvents() {
+  $('#channelSelect').addEventListener('change', event => {
+    const next = event.currentTarget.value;
+    if (!WORK_SLOTS.includes(next) || next === channel) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch {
+      alert('作業内容を保存できませんでした。JSON出力で控えを保存してください。');
+      event.currentTarget.value = channel;
+      return;
+    }
+    const url = new URL(location.href);
+    url.searchParams.set('channel', next);
+    location.href = url.href;
+  });
+  $('#saveSettings').addEventListener('click', event => saveSettings(event.currentTarget));
+  $('#loadSettings').addEventListener('click', () => {
+    renderSavedSettings();
+    $('#settingsDialog').showModal();
+  });
+  $('#closeSettings').addEventListener('click', () => $('#settingsDialog').close());
   pageFormatEl.addEventListener('change', () => {
     const [orientation, layout] = pageFormatEl.value.split(':');
     state.settings.orientation = orientation;
@@ -411,6 +436,70 @@ function printPdf() {
   setTimeout(() => {
     if (document.title !== originalTitle) document.title = originalTitle;
   }, 3000);
+}
+
+function readSavedSettings() {
+  try {
+    const entries = JSON.parse(localStorage.getItem(SAVED_SETTINGS_KEY));
+    return Array.isArray(entries) ? entries.filter(entry =>
+      entry && entry.state && Array.isArray(entry.state.notices) && entry.state.notices.length
+    ) : [];
+  } catch { return []; }
+}
+
+function saveSettings(button) {
+  try {
+    const entries = readSavedSettings();
+    entries.unshift({ savedAt: new Date().toISOString(), state });
+    localStorage.setItem(SAVED_SETTINGS_KEY, JSON.stringify(entries.slice(0, 100)));
+    if (window.JBSUI?.showButtonFeedback) window.JBSUI.showButtonFeedback(button);
+    else alert('設定を保存しました。');
+  } catch (error) {
+    console.error('設定保存に失敗しました。', error);
+    alert('設定を保存できませんでした。ブラウザの保存設定を確認してください。');
+  }
+}
+
+function savedLabel(entry) {
+  const d = new Date(entry.savedAt);
+  const p = n => String(n).padStart(2, '0');
+  const date = Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const title = String(entry.state.notices[0]?.title || '').trim() || 'タイトルなし';
+  return `${date}｜${title}`;
+}
+
+function renderSavedSettings() {
+  const container = $('#savedSettings');
+  container.replaceChildren();
+  const entries = readSavedSettings();
+  if (!entries.length) {
+    const empty = document.createElement('p');
+    empty.className = 'jbsui-saved-settings-empty';
+    empty.textContent = '保存された設定はありません。';
+    container.append(empty);
+    return;
+  }
+  entries.forEach(entry => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'jbsui-saved-setting';
+    button.textContent = savedLabel(entry);
+    button.addEventListener('click', () => {
+      try {
+        const restored = normalizeState(entry.state);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+        state = restored;
+        currentPreviewPage = 0;
+        syncPageFormat();
+        commit();
+        $('#settingsDialog').close();
+      } catch (error) {
+        alert('設定を呼び出せませんでした。');
+        console.error(error);
+      }
+    });
+    container.append(button);
+  });
 }
 
 function exportJson() {

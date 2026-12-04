@@ -14,8 +14,7 @@ main { padding: var(--space-8) var(--space-12); }
   flex-wrap: wrap;
   align-items: center;
 }
-.compact { flex: 0 0 auto; }
-.toolbar-actions { margin-left: auto; }
+.add-notice-row { margin-top: var(--space-8); justify-content: center; }
 .notice-editors { display: grid; gap: var(--space-8); }
 .editor-card {
   display: grid;
@@ -224,12 +223,11 @@ main { padding: var(--space-8) var(--space-12); }
   .editor-left { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
   .editor-title, .editor-image, .editor-url, .editor-colors { grid-column: 1; grid-row: auto; }
   .color-row { grid-template-columns: minmax(0, 1fr); }
-  .toolbar-actions { width: 100%; margin-left: 0; }
-  .toolbar-actions button { flex: 1 1 auto; }
+  .toolbar-actions { width: 100%; }
 }
 @media print {
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-  .global-controls, .notice-editors, .preview-nav { display: none !important; }
+  .global-controls, .notice-editors, .preview-nav, .add-notice-row, #settingsDialog { display: none !important; }
   main, .control-panel, .preview-section, .preview-area { margin: 0 !important; padding: 0 !important; max-width: none !important; width: auto !important; border: 0 !important; background: #fff !important; display: block !important; }
   .preview-page-hidden { position: static !important; left: auto !important; top: auto !important; visibility: visible !important; pointer-events: auto !important; }
   .preview-page-wrap { margin: 0 !important; padding: 0 !important; transform: none !important; zoom: 1 !important; break-after: page; page-break-after: always; }
