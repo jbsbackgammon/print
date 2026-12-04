@@ -4,7 +4,7 @@ const channel = WORK_SLOTS.includes(requestedChannel) ? requestedChannel : '1';
 const storageKeyFor = slot => slot === '1' ? 'notice-tool-state-v1' : `notice-tool-state-v1-channel-${slot}`;
 const STORAGE_KEY = storageKeyFor(channel);
 const SAVED_SETTINGS_KEY = 'jbs-notice-saved-settings';
-const DATA_VERSION = 3;
+const DATA_VERSION = 4;
 const BRACKET_SIZES = [4, 8, 16, 32];
 const BUILD_VERSION = '__BUILD_VERSION__';
 
@@ -22,10 +22,17 @@ const defaultNotice = () => ({
   backgroundColor: '#ffffff'
 });
 
+const defaultTournament = (size = 8) => ({
+  id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+  size,
+  title: ''
+});
+
 const defaultState = () => ({
   version: DATA_VERSION,
-  settings: { mode: 'qr', orientation: 'portrait', layout: 'single', bracketSize: 8, bracketOrientation: 'portrait' },
-  notices: [defaultNotice()]
+  settings: { mode: 'qr', orientation: 'portrait', layout: 'single', bracketOrientation: 'portrait' },
+  notices: [defaultNotice()],
+  tournaments: [defaultTournament()]
 });
 
 let state = loadLocalState();
@@ -34,11 +41,7 @@ let currentPreviewPage = 0;
 
 const pageFormatEl = $('#pageFormat');
 const documentModeEl = $('#documentMode');
-const bracketSizeEl = $('#bracketSize');
 const bracketOrientationEl = $('#bracketOrientation');
-const addNoticeRowEl = $('.add-notice-row');
-const editorSectionEl = $('.editor-section');
-const workspaceEl = $('.workspace');
 const noticeEditorsEl = $('#noticeEditors');
 const previewAreaEl = $('#previewArea');
 const pageCountEl = $('#pageCount');
@@ -55,20 +58,15 @@ async function boot() {
 }
 
 function isTournament() { return state.settings.mode === 'tournament'; }
+function activeScreens() { return isTournament() ? state.tournaments : state.notices; }
 
 function syncPageFormat() {
   const tournament = isTournament();
   documentModeEl.value = state.settings.mode;
   pageFormatEl.value = `${state.settings.orientation}:${state.settings.layout}`;
-  bracketSizeEl.value = String(state.settings.bracketSize);
   bracketOrientationEl.value = state.settings.bracketOrientation;
   pageFormatEl.hidden = tournament;
-  bracketSizeEl.hidden = !tournament;
   bracketOrientationEl.hidden = !tournament;
-  noticeEditorsEl.hidden = tournament;
-  addNoticeRowEl.hidden = tournament;
-  editorSectionEl.hidden = tournament;
-  workspaceEl.classList.toggle('tournament-mode', tournament);
 }
 
 function bindGlobalEvents() {
@@ -93,13 +91,8 @@ function bindGlobalEvents() {
   $('#closeSettings').addEventListener('click', () => $('#settingsDialog').close());
   documentModeEl.addEventListener('change', () => {
     state.settings.mode = documentModeEl.value === 'tournament' ? 'tournament' : 'qr';
+    currentPreviewPage = 0;
     syncPageFormat();
-    commit();
-  });
-  bracketSizeEl.addEventListener('change', () => {
-    const size = Number(bracketSizeEl.value);
-    if (!BRACKET_SIZES.includes(size)) return;
-    state.settings.bracketSize = size;
     commit();
   });
   bracketOrientationEl.addEventListener('change', () => {
@@ -113,7 +106,8 @@ function bindGlobalEvents() {
     commit();
   });
   $('#addNotice').addEventListener('click', () => {
-    state.notices.push(defaultNotice());
+    activeScreens().push(isTournament() ? defaultTournament() : defaultNotice());
+    if (isTournament()) currentPreviewPage = activeScreens().length - 1;
     commit();
     requestAnimationFrame(() => $$('.editor-card').at(-1)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   });
@@ -140,7 +134,7 @@ async function loadImageFiles() {
 
 function renderAll() {
   syncPageFormat();
-  if (!isTournament()) renderEditors();
+  renderEditors();
   renderPreview();
   updatePrintPageRule();
   saveLocalState();
@@ -150,6 +144,10 @@ function commit() { renderAll(); }
 
 function renderEditors() {
   noticeEditorsEl.innerHTML = '';
+  if (isTournament()) {
+    renderTournamentEditors();
+    return;
+  }
   state.notices.forEach((notice, index) => {
     const card = document.createElement('article');
     card.className = 'editor-card';
@@ -157,15 +155,7 @@ function renderEditors() {
 
     const imageOptions = imageOptionHtml(notice.image);
     card.innerHTML = `
-      <aside class="editor-sidebar">
-        <strong>案内${index + 1}</strong>
-        <div class="editor-actions">
-          <button type="button" class="jbsui-button move-up" ${index === 0 ? 'disabled' : ''}>↑</button>
-          <button type="button" class="jbsui-button move-down" ${index === state.notices.length - 1 ? 'disabled' : ''}>↓</button>
-          <button type="button" class="jbsui-button duplicate">複製</button>
-          <button type="button" class="jbsui-button delete" ${state.notices.length === 1 ? 'disabled' : ''}>削除</button>
-        </div>
-      </aside>
+      ${screenSidebar(index)}
       <div class="editor-body">
         <div class="editor-left">
           <div class="jbsui-field editor-title">
@@ -193,6 +183,65 @@ function renderEditors() {
       </div>`;
 
     bindEditorCard(card, index);
+    noticeEditorsEl.append(card);
+  });
+}
+
+function screenSidebar(index) {
+  return `
+      <aside class="editor-sidebar">
+        <strong>画面${index + 1}</strong>
+        <div class="editor-actions">
+          <button type="button" class="jbsui-button move-up" ${index === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" class="jbsui-button move-down" ${index === activeScreens().length - 1 ? 'disabled' : ''}>↓</button>
+          <button type="button" class="jbsui-button duplicate">複製</button>
+          <button type="button" class="jbsui-button delete" ${activeScreens().length === 1 ? 'disabled' : ''}>削除</button>
+        </div>
+      </aside>
+  `;
+}
+
+function renderTournamentEditors() {
+  state.tournaments.forEach((screen, index) => {
+    const card = document.createElement('article');
+    card.className = 'editor-card';
+    card.dataset.id = screen.id;
+    card.innerHTML = `
+      ${screenSidebar(index)}
+      <div class="editor-body tournament-editor-body">
+        <div class="jbsui-field">
+          <label for="tournament-${index}-size">枠数</label>
+          <select id="tournament-${index}-size" data-bracket-size>
+            ${BRACKET_SIZES.map(size => `<option value="${size}"${size === screen.size ? ' selected' : ''}>${size}枠</option>`).join('')}
+          </select>
+        </div>
+        <div class="jbsui-field">
+          <label for="tournament-${index}-title">タイトル</label>
+          <input id="tournament-${index}-title" data-bracket-title type="text" value="${escapeAttr(screen.title)}" placeholder="タイトル">
+        </div>
+      </div>`;
+    const update = () => {
+      currentPreviewPage = index;
+      renderPreview();
+      saveLocalState();
+    };
+    $('[data-bracket-size]', card).addEventListener('change', event => {
+      const size = Number(event.currentTarget.value);
+      if (!BRACKET_SIZES.includes(size)) return;
+      screen.size = size;
+      update();
+    });
+    $('[data-bracket-title]', card).addEventListener('input', event => {
+      screen.title = event.currentTarget.value;
+      update();
+    });
+    card.addEventListener('focusin', () => {
+      if (currentPreviewPage !== index) {
+        currentPreviewPage = index;
+        renderPreview();
+      }
+    });
+    bindScreenActions(card, index);
     noticeEditorsEl.append(card);
   });
 }
@@ -237,25 +286,34 @@ function bindEditorCard(card, index) {
     });
   });
 
+  bindScreenActions(card, index);
+}
+
+function bindScreenActions(card, index) {
+  const screens = activeScreens();
   $('.move-up', card).addEventListener('click', () => moveNotice(index, -1));
   $('.move-down', card).addEventListener('click', () => moveNotice(index, 1));
   $('.duplicate', card).addEventListener('click', () => {
-    const copy = typeof structuredClone === 'function' ? structuredClone(state.notices[index]) : JSON.parse(JSON.stringify(state.notices[index]));
+    const copy = typeof structuredClone === 'function' ? structuredClone(screens[index]) : JSON.parse(JSON.stringify(screens[index]));
     copy.id = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-    state.notices.splice(index + 1, 0, copy);
+    screens.splice(index + 1, 0, copy);
+    if (isTournament()) currentPreviewPage = index + 1;
     commit();
   });
   $('.delete', card).addEventListener('click', () => {
-    if (state.notices.length <= 1) return;
-    state.notices.splice(index, 1);
+    if (screens.length <= 1) return;
+    screens.splice(index, 1);
+    if (isTournament()) currentPreviewPage = Math.min(index, screens.length - 1);
     commit();
   });
 }
 
 function moveNotice(index, delta) {
+  const screens = activeScreens();
   const target = index + delta;
-  if (target < 0 || target >= state.notices.length) return;
-  [state.notices[index], state.notices[target]] = [state.notices[target], state.notices[index]];
+  if (target < 0 || target >= screens.length) return;
+  [screens[index], screens[target]] = [screens[target], screens[index]];
+  if (isTournament()) currentPreviewPage = target;
   commit();
 }
 
@@ -270,27 +328,7 @@ function renderPreview() {
   currentPreviewPage = Math.min(currentPreviewPage, Math.max(0, pages.length - 1));
   pageCountEl.textContent = `${pages.length}ページ / ${state.notices.length}件`;
 
-  if (pages.length > 1) {
-    const nav = document.createElement('div');
-    nav.className = 'preview-nav';
-    nav.innerHTML = `
-      <button type="button" class="jbsui-button preview-nav-button preview-prev" aria-label="前のページ">←</button>
-      <span class="preview-nav-count">${currentPreviewPage + 1} / ${pages.length}</span>
-      <button type="button" class="jbsui-button preview-nav-button preview-next" aria-label="次のページ">→</button>`;
-    $('.preview-prev', nav).disabled = currentPreviewPage === 0;
-    $('.preview-next', nav).disabled = currentPreviewPage === pages.length - 1;
-    $('.preview-prev', nav).addEventListener('click', () => {
-      if (currentPreviewPage <= 0) return;
-      currentPreviewPage -= 1;
-      renderPreview();
-    });
-    $('.preview-next', nav).addEventListener('click', () => {
-      if (currentPreviewPage >= pages.length - 1) return;
-      currentPreviewPage += 1;
-      renderPreview();
-    });
-    previewAreaEl.append(nav);
-  }
+  renderPreviewNav(pages.length);
 
   pages.forEach((items, pageIndex) => {
     const wrap = document.createElement('div');
@@ -318,23 +356,57 @@ function renderPreview() {
   });
 }
 
+function renderPreviewNav(pageTotal) {
+  if (pageTotal > 1) {
+    const nav = document.createElement('div');
+    nav.className = 'preview-nav';
+    nav.innerHTML = `
+      <button type="button" class="jbsui-button preview-nav-button preview-prev" aria-label="前のページ">←</button>
+      <span class="preview-nav-count">${currentPreviewPage + 1} / ${pageTotal}</span>
+      <button type="button" class="jbsui-button preview-nav-button preview-next" aria-label="次のページ">→</button>`;
+    $('.preview-prev', nav).disabled = currentPreviewPage === 0;
+    $('.preview-next', nav).disabled = currentPreviewPage === pageTotal - 1;
+    $('.preview-prev', nav).addEventListener('click', () => {
+      if (currentPreviewPage <= 0) return;
+      currentPreviewPage -= 1;
+      renderPreview();
+    });
+    $('.preview-next', nav).addEventListener('click', () => {
+      if (currentPreviewPage >= pageTotal - 1) return;
+      currentPreviewPage += 1;
+      renderPreview();
+    });
+    previewAreaEl.append(nav);
+  }
+
+}
+
 function renderTournamentPreview() {
-  const wrap = document.createElement('div');
-  wrap.className = 'preview-page-wrap';
-  const sheet = document.createElement('div');
-  sheet.className = `a4-page tournament-sheet ${state.settings.bracketOrientation}`;
-  const titleLine = document.createElement('div');
-  titleLine.className = 'tournament-title-line';
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'tournament-bracket');
-  svg.setAttribute('aria-label', '空欄のトーナメント表');
-  drawTournament(svg, state.settings.bracketSize, state.settings.bracketOrientation);
-  sheet.append(titleLine, svg);
-  wrap.append(sheet);
-  previewAreaEl.append(wrap);
-  pageCountEl.textContent = '1ページ';
+  const screens = state.tournaments;
+  currentPreviewPage = Math.max(0, Math.min(currentPreviewPage, screens.length - 1));
+  pageCountEl.textContent = `${screens.length}ページ`;
+  renderPreviewNav(screens.length);
+  screens.forEach((screen, index) => {
+    const wrap = document.createElement('div');
+    wrap.className = `preview-page-wrap${index === currentPreviewPage ? '' : ' preview-page-hidden'}`;
+    const sheet = document.createElement('div');
+    sheet.className = `a4-page tournament-sheet ${state.settings.bracketOrientation}`;
+    const titleLine = document.createElement('div');
+    titleLine.className = 'tournament-title-line';
+    if (screen.title.trim()) appendFitLines(titleLine, [screen.title.trim()]);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'tournament-bracket');
+    svg.setAttribute('aria-label', '空欄のトーナメント表');
+    drawTournament(svg, screen.size, state.settings.bracketOrientation);
+    sheet.append(titleLine, svg);
+    wrap.append(sheet);
+    previewAreaEl.append(wrap);
+  });
   updatePrintPageRule();
-  requestAnimationFrame(updatePreviewZoom);
+  requestAnimationFrame(() => {
+    fitPreviewText();
+    updatePreviewZoom();
+  });
 }
 
 // Original tournament-print bracket geometry, retained for all eight formats.
@@ -523,14 +595,14 @@ function colorControl(key, label, value, index) {
 
 function printPdf() {
   const originalTitle = document.title;
-  const firstTitle = String(state.notices?.[0]?.title || '').trim();
+  const firstTitle = String(activeScreens()[0]?.title || '').trim();
   const safeTitle = firstTitle
     .replace(/[\\/:*?"<>|]/g, '_')
     .replace(/\s+/g, ' ')
     .trim();
 
   document.title = isTournament()
-    ? `tournament-print_${state.settings.bracketSize}枠_${state.settings.bracketOrientation === 'landscape' ? 'A4横' : 'A4縦'}`
+    ? `tournament-print_${safeTitle || `${state.tournaments[0].size}枠_${state.settings.bracketOrientation === 'landscape' ? 'A4横' : 'A4縦'}`}`
     : safeTitle ? `notice_${safeTitle}` : 'notice';
 
   const restoreTitle = () => {
@@ -575,8 +647,11 @@ function savedLabel(entry) {
   const date = Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   const title = String(entry.state.notices[0]?.title || '').trim() || 'タイトルなし';
   if (entry.state.settings?.mode === 'tournament') {
-    const { bracketSize, bracketOrientation } = entry.state.settings;
-    return `${date}｜トーナメント用紙 ${bracketSize}枠 ${bracketOrientation === 'landscape' ? 'A4横' : 'A4縦'}`;
+    const first = entry.state.tournaments?.[0];
+    const label = String(first?.title || '').trim();
+    const size = first?.size || entry.state.settings.bracketSize || 8;
+    const orientation = entry.state.settings.bracketOrientation === 'landscape' ? 'A4横' : 'A4縦';
+    return `${date}｜トーナメント用紙 ${label || `${size}枠 ${orientation}`}`;
   }
   return `${date}｜${title}`;
 }
@@ -634,6 +709,7 @@ async function importJson(event) {
   try {
     const parsed = JSON.parse(await file.text());
     state = normalizeState(parsed);
+    currentPreviewPage = 0;
     syncPageFormat();
     commit();
   } catch (error) {
@@ -645,11 +721,12 @@ function normalizeState(raw) {
   if (!raw || typeof raw !== 'object') throw new Error('JSON形式が正しくありません。');
   const isLegacyDefaultColor = Number(raw.version || 1) < 2;
   const notices = Array.isArray(raw.notices) && raw.notices.length ? raw.notices : [defaultNotice()];
+  const legacySize = BRACKET_SIZES.includes(Number(raw.settings?.bracketSize)) ? Number(raw.settings.bracketSize) : 8;
+  const tournaments = Array.isArray(raw.tournaments) && raw.tournaments.length ? raw.tournaments : [defaultTournament(legacySize)];
   return {
     version: DATA_VERSION,
     settings: {
       mode: raw.settings?.mode === 'tournament' ? 'tournament' : 'qr',
-      bracketSize: BRACKET_SIZES.includes(Number(raw.settings?.bracketSize)) ? Number(raw.settings.bracketSize) : 8,
       bracketOrientation: raw.settings?.bracketOrientation === 'landscape' ? 'landscape' : 'portrait',
       orientation: raw.settings?.orientation === 'landscape' ? 'landscape' : 'portrait',
       layout: raw.settings?.layout === 'split' ? 'split' : 'single'
@@ -665,6 +742,11 @@ function normalizeState(raw) {
         ? '#000000'
         : safeColor(n.bodyColor, '#000000'),
       backgroundColor: safeColor(n.backgroundColor, '#ffffff')
+    })),
+    tournaments: tournaments.map(t => ({
+      id: t?.id || defaultTournament().id,
+      size: BRACKET_SIZES.includes(Number(t?.size)) ? Number(t.size) : 8,
+      title: String(t?.title ?? '')
     }))
   };
 }

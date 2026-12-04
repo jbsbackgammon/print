@@ -28,12 +28,6 @@
             <option value="qr">QR掲示</option>
             <option value="tournament">トーナメント用紙</option>
           </select>
-          <select id="bracketSize" class="jbsui-select jbsui-action-select" aria-label="枠数" hidden>
-            <option value="4">4枠</option>
-            <option value="8" selected>8枠</option>
-            <option value="16">16枠</option>
-            <option value="32">32枠</option>
-          </select>
           <select id="bracketOrientation" class="jbsui-select jbsui-action-select" aria-label="トーナメント用紙の向き" hidden>
             <option value="portrait">A4縦</option>
             <option value="landscape">A4横</option>
@@ -56,10 +50,10 @@
       </div>
 
       <div class="workspace">
-        <section class="editor-section" aria-label="案内入力">
+        <section class="editor-section" aria-label="画面入力">
           <div id="noticeEditors" class="notice-editors"></div>
           <div class="add-notice-row jbsui-actions">
-            <button type="button" id="addNotice" class="jbsui-button">案内追加</button>
+            <button type="button" id="addNotice" class="jbsui-button">画面追加</button>
           </div>
         </section>
         <section class="preview-section" aria-label="A4プレビュー">
