@@ -1,10 +1,33 @@
 const WORK_SLOTS = ['1', '2', '3'];
-const requestedChannel = new URLSearchParams(location.search).get('channel');
-const channel = WORK_SLOTS.includes(requestedChannel) ? requestedChannel : '1';
-const storageKeyFor = slot => slot === '1' ? 'notice-tool-state-v1' : `notice-tool-state-v1-channel-${slot}`;
-const STORAGE_KEY = storageKeyFor(channel);
-const SAVED_SETTINGS_KEY = 'jbs-notice-saved-settings';
-const DATA_VERSION = 4;
+const DOCUMENT_MODES = ['qr', 'tournament'];
+const params = new URLSearchParams(location.search);
+const legacyStorageKey = slot => slot === '1' ? 'notice-tool-state-v1' : `notice-tool-state-v1-channel-${slot}`;
+const storageKeyFor = (mode, slot) => `jbs-notice-work-${mode}-${slot}`;
+const historyKeyFor = mode => `jbs-notice-saved-settings-${mode}`;
+const LEGACY_HISTORY_KEY = 'jbs-notice-saved-settings';
+const lastSlotKey = mode => `jbs-notice-last-slot-${mode}`;
+function readLocal(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function readJson(key) {
+  try { return JSON.parse(readLocal(key)); } catch { return null; }
+}
+const requestedChannel = params.get('channel');
+const legacySlot = WORK_SLOTS.includes(requestedChannel) ? requestedChannel : '1';
+const legacyMode = readJson(legacyStorageKey(legacySlot))?.settings?.mode;
+const requestedMode = params.get('mode');
+const lastMode = readLocal('jbs-notice-last-mode');
+const mode = DOCUMENT_MODES.includes(requestedMode) ? requestedMode
+  : DOCUMENT_MODES.includes(lastMode) ? lastMode
+  : legacyMode === 'tournament' ? 'tournament' : 'qr';
+function lastSlotFor(mode) {
+  const slot = readLocal(lastSlotKey(mode));
+  return WORK_SLOTS.includes(slot) ? slot : '1';
+}
+const channel = WORK_SLOTS.includes(requestedChannel) ? requestedChannel : lastSlotFor(mode);
+const STORAGE_KEY = storageKeyFor(mode, channel);
+const SAVED_SETTINGS_KEY = historyKeyFor(mode);
+const DATA_VERSION = 5;
 const BRACKET_SIZES = [4, 8, 16, 32];
 const BUILD_VERSION = '__BUILD_VERSION__';
 
@@ -51,6 +74,10 @@ boot();
 
 async function boot() {
   $('#channelSelect').value = channel;
+  try {
+    localStorage.setItem('jbs-notice-last-mode', mode);
+    localStorage.setItem(lastSlotKey(mode), channel);
+  } catch { /* storage may be unavailable */ }
   syncPageFormat();
   bindGlobalEvents();
   await loadImageFiles();
@@ -73,15 +100,7 @@ function bindGlobalEvents() {
   $('#channelSelect').addEventListener('change', event => {
     const next = event.currentTarget.value;
     if (!WORK_SLOTS.includes(next) || next === channel) return;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-    catch {
-      alert('作業内容を保存できませんでした。JSON出力で控えを保存してください。');
-      event.currentTarget.value = channel;
-      return;
-    }
-    const url = new URL(location.href);
-    url.searchParams.set('channel', next);
-    location.href = url.href;
+    if (!switchWorkspace(mode, next)) event.currentTarget.value = channel;
   });
   $('#saveSettings').addEventListener('click', event => saveSettings(event.currentTarget));
   $('#loadSettings').addEventListener('click', () => {
@@ -90,10 +109,8 @@ function bindGlobalEvents() {
   });
   $('#closeSettings').addEventListener('click', () => $('#settingsDialog').close());
   documentModeEl.addEventListener('change', () => {
-    state.settings.mode = documentModeEl.value === 'tournament' ? 'tournament' : 'qr';
-    currentPreviewPage = 0;
-    syncPageFormat();
-    commit();
+    const next = documentModeEl.value === 'tournament' ? 'tournament' : 'qr';
+    if (next !== mode && !switchWorkspace(next, lastSlotFor(next))) documentModeEl.value = mode;
   });
   bracketOrientationEl.addEventListener('change', () => {
     state.settings.bracketOrientation = bracketOrientationEl.value === 'landscape' ? 'landscape' : 'portrait';
@@ -119,6 +136,20 @@ function bindGlobalEvents() {
     fitPreviewText();
     updatePreviewZoom();
   });
+}
+
+function switchWorkspace(nextMode, nextSlot) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(projectState(state, mode)));
+  } catch {
+    alert('作業内容を保存できませんでした。JSON出力で控えを保存してください。');
+    return false;
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('mode', nextMode);
+  url.searchParams.set('channel', nextSlot);
+  location.href = url.href;
+  return true;
 }
 
 async function loadImageFiles() {
@@ -620,19 +651,21 @@ function printPdf() {
 }
 
 function readSavedSettings() {
-  try {
-    const entries = JSON.parse(localStorage.getItem(SAVED_SETTINGS_KEY));
-    return Array.isArray(entries) ? entries.filter(entry =>
-      entry && entry.state && Array.isArray(entry.state.notices) && entry.state.notices.length
-    ) : [];
-  } catch { return []; }
+  // A legacy entry belongs to the mode active when saved.
+  const own = readJson(SAVED_SETTINGS_KEY);
+  const entries = Array.isArray(own) ? own : readJson(LEGACY_HISTORY_KEY);
+  if (!Array.isArray(entries)) return [];
+  return entries.filter(entry => {
+    const raw = entry?.state;
+    return raw && importedMode(raw) === mode && hasModeData(raw, mode);
+  });
 }
 
 function saveSettings(button) {
   try {
     const entries = readSavedSettings();
-    entries.unshift({ savedAt: new Date().toISOString(), state });
-    localStorage.setItem(SAVED_SETTINGS_KEY, JSON.stringify(entries.slice(0, 100)));
+    entries.unshift({ savedAt: new Date().toISOString(), state: projectState(state, mode) });
+    localStorage.setItem(SAVED_SETTINGS_KEY, JSON.stringify(entries.slice(0, 100).map(entry => ({ ...entry, state: projectState(normalizeState(entry.state), mode) }))));
     if (window.JBSUI?.showButtonFeedback) window.JBSUI.showButtonFeedback(button);
     else alert('設定を保存しました。');
   } catch (error) {
@@ -645,7 +678,7 @@ function savedLabel(entry) {
   const d = new Date(entry.savedAt);
   const p = n => String(n).padStart(2, '0');
   const date = Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-  const title = String(entry.state.notices[0]?.title || '').trim() || 'タイトルなし';
+  const title = String(entry.state.notices?.[0]?.title || '').trim() || 'タイトルなし';
   if (entry.state.settings?.mode === 'tournament') {
     const first = entry.state.tournaments?.[0];
     const label = String(first?.title || '').trim();
@@ -674,8 +707,8 @@ function renderSavedSettings() {
     button.textContent = savedLabel(entry);
     button.addEventListener('click', () => {
       try {
-        const restored = normalizeState(entry.state);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(restored));
+        const restored = normalizeForMode(entry.state, mode);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(projectState(restored, mode)));
         state = restored;
         currentPreviewPage = 0;
         syncPageFormat();
@@ -691,11 +724,11 @@ function renderSavedSettings() {
 }
 
 function exportJson() {
-  const data = JSON.stringify({ ...state, version: DATA_VERSION }, null, 2);
+  const data = JSON.stringify(projectState(state, mode), null, 2);
   const blob = new Blob([data], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `notice_${timestamp()}.json`;
+  a.download = `${isTournament() ? 'tournament-print' : 'notice'}_${timestamp()}.json`;
   document.body.append(a);
   a.click();
   a.remove();
@@ -708,7 +741,11 @@ async function importJson(event) {
   if (!file) return;
   try {
     const parsed = JSON.parse(await file.text());
-    state = normalizeState(parsed);
+    if (!hasModeData(parsed, importedMode(parsed))) throw new Error('掲示物の設定データではありません。');
+    if (importedMode(parsed) !== mode) {
+      throw new Error(`${importedMode(parsed) === 'tournament' ? 'トーナメント用紙' : 'QR掲示'}を選択してから取り込んでください。`);
+    }
+    state = normalizeForMode(parsed, mode);
     currentPreviewPage = 0;
     syncPageFormat();
     commit();
@@ -751,17 +788,52 @@ function normalizeState(raw) {
   };
 }
 
+function importedMode(raw) {
+  return raw?.settings?.mode === 'tournament' ? 'tournament' : 'qr';
+}
+
+function hasModeData(raw, mode) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  if (mode === 'tournament') {
+    return (Array.isArray(raw.tournaments) && raw.tournaments.length > 0)
+      || (Number(raw.version || 1) < 4 && BRACKET_SIZES.includes(Number(raw.settings?.bracketSize)));
+  }
+  return Array.isArray(raw.notices) && raw.notices.length > 0;
+}
+
+function projectState(value, mode) {
+  if (mode === 'tournament') {
+    return {
+      version: DATA_VERSION,
+      settings: { mode, bracketOrientation: value.settings.bracketOrientation },
+      tournaments: value.tournaments
+    };
+  }
+  return {
+    version: DATA_VERSION,
+    settings: { mode, orientation: value.settings.orientation, layout: value.settings.layout },
+    notices: value.notices
+  };
+}
+
+function normalizeForMode(raw, mode) {
+  const normalized = normalizeState(raw);
+  normalized.settings.mode = mode;
+  return normalized;
+}
+
 function loadLocalState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? normalizeState(JSON.parse(raw)) : defaultState();
+    const own = readJson(STORAGE_KEY);
+    const legacy = readJson(legacyStorageKey(channel));
+    return normalizeForMode(own || legacy || defaultState(), mode);
   } catch {
-    return defaultState();
+    return normalizeForMode(defaultState(), mode);
   }
 }
 
 function saveLocalState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* ignore */ }
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(projectState(state, mode))); } catch { /* ignore */ }
 }
 
 function normalizeUrl(value) {
