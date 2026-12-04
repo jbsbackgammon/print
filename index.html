@@ -24,6 +24,12 @@
             <option value="3">作業3</option>
           </select>
           <span class="jbsui-divider" aria-hidden="true"></span>
+          <select id="pageFormat" class="jbsui-select jbsui-action-select" aria-label="用紙・レイアウト">
+            <option value="portrait:single">A4縦・1面</option>
+            <option value="portrait:split">A4縦・2分割</option>
+            <option value="landscape:single">A4横・1面</option>
+            <option value="landscape:split">A4横・2分割</option>
+          </select>
           <button type="button" id="loadSettings" class="jbsui-button">設定呼出</button>
           <button type="button" id="importJson" class="jbsui-button">JSON取込</button>
           <input type="file" id="jsonFile" accept="application/json,.json" hidden>
@@ -31,12 +37,6 @@
           <button type="button" id="saveSettings" class="jbsui-button">設定保存</button>
           <button type="button" id="exportJson" class="jbsui-button">JSON出力</button>
           <span class="jbsui-divider" aria-hidden="true"></span>
-          <select id="pageFormat" class="jbsui-select jbsui-action-select" aria-label="用紙・レイアウト">
-            <option value="portrait:single">A4縦・1面</option>
-            <option value="portrait:split">A4縦・2分割</option>
-            <option value="landscape:single">A4横・1面</option>
-            <option value="landscape:split">A4横・2分割</option>
-          </select>
         </div>
       </div>
 
