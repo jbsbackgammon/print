@@ -5,40 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>掲示物作成</title>
+  <link rel="stylesheet" href="https://jbsbackgammon.github.io/common/ui.css">
   <link rel="stylesheet" href="style.css?v=__BUILD_VERSION__">
   <style id="printPageStyle">@page { size: A4 portrait; margin: 0; }</style>
   <link rel="icon" href="https://jbsbackgammon.github.io/favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="https://jbsbackgammon.github.io/favicon-32x32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="https://jbsbackgammon.github.io/apple-touch-icon.png">
 </head>
-<body>
+<body class="jbsui">
   <main>
     <section class="control-panel" aria-label="掲示物設定">
-      <div class="global-controls">
-        <label class="field compact">
-          <select id="orientation" aria-label="A4向き">
+      <div class="global-controls jbsui-panel">
+        <label class="jbsui-field compact">
+          <select id="orientation" class="jbsui-select jbsui-action-select" aria-label="A4向き">
             <option value="portrait">A4縦</option>
             <option value="landscape">A4横</option>
           </select>
         </label>
-        <label class="field compact layout-field">
-          <select id="layoutMode" aria-label="レイアウト">
+        <label class="jbsui-field compact layout-field">
+          <select id="layoutMode" class="jbsui-select jbsui-action-select" aria-label="レイアウト">
             <option value="single">1面</option>
             <option value="split">2分割</option>
           </select>
         </label>
-        <div class="toolbar-actions">
-          <button type="button" id="addNotice" class="primary">案内追加</button>
-          <button type="button" id="importJson">JSON取込</button>
-          <button type="button" id="exportJson">JSON出力</button>
-          <button type="button" id="printPdf" class="primary">PDF出力</button>
+        <div class="toolbar-actions jbsui-actions">
+          <button type="button" id="addNotice" class="jbsui-button jbsui-button--primary">案内追加</button>
+          <button type="button" id="importJson" class="jbsui-button">JSON取込</button>
+          <button type="button" id="exportJson" class="jbsui-button">JSON出力</button>
+          <button type="button" id="printPdf" class="jbsui-button jbsui-button--primary">PDF出力</button>
           <input type="file" id="jsonFile" accept="application/json,.json" hidden>
         </div>
       </div>
 
       <section class="preview-section" aria-label="A4プレビュー">
         <span id="pageCount" hidden></span>
-        <div id="previewArea" class="preview-area"></div>
+        <div id="previewArea" class="preview-area jbsui-preview"></div>
       </section>
 
       <div id="noticeEditors" class="notice-editors"></div>

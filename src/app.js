@@ -99,36 +99,36 @@ function renderEditors() {
       <aside class="editor-sidebar">
         <strong>案内${index + 1}</strong>
         <div class="editor-actions">
-          <button type="button" class="small move-up" ${index === 0 ? 'disabled' : ''}>↑</button>
-          <button type="button" class="small move-down" ${index === state.notices.length - 1 ? 'disabled' : ''}>↓</button>
-          <button type="button" class="small duplicate">複製</button>
-          <button type="button" class="small danger delete" ${state.notices.length === 1 ? 'disabled' : ''}>削除</button>
+          <button type="button" class="jbsui-button move-up" ${index === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" class="jbsui-button move-down" ${index === state.notices.length - 1 ? 'disabled' : ''}>↓</button>
+          <button type="button" class="jbsui-button duplicate">複製</button>
+          <button type="button" class="jbsui-button delete" ${state.notices.length === 1 ? 'disabled' : ''}>削除</button>
         </div>
       </aside>
       <div class="editor-body">
         <div class="editor-left">
-          <label class="field editor-title">
-            <span>タイトル</span>
-            <input type="text" data-key="title" value="${escapeAttr(notice.title)}" placeholder="タイトル">
-          </label>
-          <label class="field editor-image">
-            <span>上部画像</span>
-            <select data-key="image">${imageOptions}</select>
-          </label>
-          <label class="field editor-url">
-            <span>URL</span>
-            <input type="url" data-key="url" value="${escapeAttr(notice.url)}" placeholder="https://example.com/">
-          </label>
+          <div class="jbsui-field editor-title">
+            <label for="notice-${index}-title">タイトル</label>
+            <input type="text" id="notice-${index}-title" data-key="title" value="${escapeAttr(notice.title)}" placeholder="タイトル">
+          </div>
+          <div class="jbsui-field editor-image">
+            <label for="notice-${index}-image">上部画像</label>
+            <select id="notice-${index}-image" data-key="image">${imageOptions}</select>
+          </div>
+          <div class="jbsui-field editor-url">
+            <label for="notice-${index}-url">URL</label>
+            <input type="url" id="notice-${index}-url" data-key="url" value="${escapeAttr(notice.url)}" placeholder="https://example.com/">
+          </div>
           <div class="color-row editor-colors">
-            ${colorControl('titleColor', 'タイトル', notice.titleColor)}
-            ${colorControl('bodyColor', '説明文', notice.bodyColor)}
-            ${colorControl('backgroundColor', '背景', notice.backgroundColor)}
+            ${colorControl('titleColor', 'タイトル', notice.titleColor, index)}
+            ${colorControl('bodyColor', '説明文', notice.bodyColor, index)}
+            ${colorControl('backgroundColor', '背景', notice.backgroundColor, index)}
           </div>
         </div>
-        <label class="field editor-description">
-          <span>説明文</span>
-          <textarea data-key="description" placeholder="説明文">${escapeHtml(notice.description)}</textarea>
-        </label>
+        <div class="jbsui-field editor-description">
+          <label for="notice-${index}-description">説明文</label>
+          <textarea id="notice-${index}-description" data-key="description" placeholder="説明文">${escapeHtml(notice.description)}</textarea>
+        </div>
       </div>`;
 
     bindEditorCard(card, index);
@@ -209,9 +209,9 @@ function renderPreview() {
     const nav = document.createElement('div');
     nav.className = 'preview-nav';
     nav.innerHTML = `
-      <button type="button" class="preview-nav-button preview-prev" aria-label="前のページ">←</button>
+      <button type="button" class="jbsui-button preview-nav-button preview-prev" aria-label="前のページ">←</button>
       <span class="preview-nav-count">${currentPreviewPage + 1} / ${pages.length}</span>
-      <button type="button" class="preview-nav-button preview-next" aria-label="次のページ">→</button>`;
+      <button type="button" class="jbsui-button preview-nav-button preview-next" aria-label="次のページ">→</button>`;
     $('.preview-prev', nav).disabled = currentPreviewPage === 0;
     $('.preview-next', nav).disabled = currentPreviewPage === pages.length - 1;
     $('.preview-prev', nav).addEventListener('click', () => {
@@ -376,15 +376,15 @@ function imagePath(file) {
   return `images/${String(file).split('/').map(encodeURIComponent).join('/')}?v=${encodeURIComponent(BUILD_VERSION)}`;
 }
 
-function colorControl(key, label, value) {
+function colorControl(key, label, value, index) {
   const fallback = key === 'backgroundColor' ? '#ffffff' : '#000000';
   const color = safeColor(value, fallback);
   return `
-    <div class="color-field">
-      <span class="field-label">${label}</span>
-      <div class="color-input-row">
+    <div class="color-field jbsui-field">
+      <label for="notice-${index}-${key}">${label}</label>
+      <div class="jbsui-color-control">
         <input type="color" class="color-preview" value="${color}" aria-label="${label}の色プレビュー">
-        <input type="text" class="color-code" data-key="${key}" value="${color.toUpperCase()}" maxlength="7" spellcheck="false" aria-label="${label}のカラーコード">
+        <input type="text" class="color-code jbsui-hex-input" id="notice-${index}-${key}" data-key="${key}" value="${color.toUpperCase()}" maxlength="7" spellcheck="false" aria-label="${label}のカラーコード">
       </div>
     </div>`;
 }
