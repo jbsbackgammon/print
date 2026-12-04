@@ -201,15 +201,15 @@ function renderEditors() {
             <label for="notice-${index}-url">URL</label>
             <input type="url" id="notice-${index}-url" data-key="url" value="${escapeAttr(notice.url)}" placeholder="https://example.com/">
           </div>
-          <div class="color-row editor-colors">
-            ${colorControl('titleColor', 'タイトル', notice.titleColor, index)}
-            ${colorControl('bodyColor', '説明文', notice.bodyColor, index)}
-            ${colorControl('backgroundColor', '背景', notice.backgroundColor, index)}
+          <div class="jbsui-field editor-description">
+            <label for="notice-${index}-description">説明文</label>
+            <textarea id="notice-${index}-description" data-key="description" placeholder="説明文">${escapeHtml(notice.description)}</textarea>
           </div>
-        </div>
-        <div class="jbsui-field editor-description">
-          <label for="notice-${index}-description">説明文</label>
-          <textarea id="notice-${index}-description" data-key="description" placeholder="説明文">${escapeHtml(notice.description)}</textarea>
+          <div class="color-row editor-colors">
+            ${colorControl('titleColor', 'タイトルカラー', notice.titleColor, index)}
+            ${colorControl('bodyColor', '説明文カラー', notice.bodyColor, index)}
+            ${colorControl('backgroundColor', '背景カラー', notice.backgroundColor, index)}
+          </div>
         </div>
       </div>`;
 
