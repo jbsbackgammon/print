@@ -9,13 +9,14 @@ main { padding: 0; }
   min-width: 0;
   margin: 0;
 }
-.preview-section { width: 100%; margin: var(--space-8) 0; }
+.preview-section { width: 100%; margin: 0 0 var(--space-8); }
 .jbsui .global-controls {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
   width: 100%;
   min-width: 0;
+  border-bottom: 0;
 }
 .jbsui .toolbar-actions {
   flex: 1 1 auto;
@@ -23,7 +24,6 @@ main { padding: 0; }
   flex-wrap: nowrap;
   overflow-x: auto;
   white-space: nowrap;
-  padding-block: var(--space-4);
 }
 .jbsui .toolbar-actions > :not([hidden]) { flex: 0 0 auto; }
 .notice-editors, .add-notice-row { margin-inline: var(--space-12); }
