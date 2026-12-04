@@ -4,7 +4,8 @@ const channel = WORK_SLOTS.includes(requestedChannel) ? requestedChannel : '1';
 const storageKeyFor = slot => slot === '1' ? 'notice-tool-state-v1' : `notice-tool-state-v1-channel-${slot}`;
 const STORAGE_KEY = storageKeyFor(channel);
 const SAVED_SETTINGS_KEY = 'jbs-notice-saved-settings';
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
+const BRACKET_SIZES = [4, 8, 16, 32];
 const BUILD_VERSION = '__BUILD_VERSION__';
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -23,7 +24,7 @@ const defaultNotice = () => ({
 
 const defaultState = () => ({
   version: DATA_VERSION,
-  settings: { orientation: 'portrait', layout: 'single' },
+  settings: { mode: 'qr', orientation: 'portrait', layout: 'single', bracketSize: 8, bracketOrientation: 'portrait' },
   notices: [defaultNotice()]
 });
 
@@ -32,6 +33,10 @@ let imageFiles = [];
 let currentPreviewPage = 0;
 
 const pageFormatEl = $('#pageFormat');
+const documentModeEl = $('#documentMode');
+const bracketSizeEl = $('#bracketSize');
+const bracketOrientationEl = $('#bracketOrientation');
+const addNoticeRowEl = $('.add-notice-row');
 const noticeEditorsEl = $('#noticeEditors');
 const previewAreaEl = $('#previewArea');
 const pageCountEl = $('#pageCount');
@@ -47,8 +52,19 @@ async function boot() {
   renderAll();
 }
 
+function isTournament() { return state.settings.mode === 'tournament'; }
+
 function syncPageFormat() {
+  const tournament = isTournament();
+  documentModeEl.value = state.settings.mode;
   pageFormatEl.value = `${state.settings.orientation}:${state.settings.layout}`;
+  bracketSizeEl.value = String(state.settings.bracketSize);
+  bracketOrientationEl.value = state.settings.bracketOrientation;
+  pageFormatEl.hidden = tournament;
+  bracketSizeEl.hidden = !tournament;
+  bracketOrientationEl.hidden = !tournament;
+  noticeEditorsEl.hidden = tournament;
+  addNoticeRowEl.hidden = tournament;
 }
 
 function bindGlobalEvents() {
@@ -71,6 +87,21 @@ function bindGlobalEvents() {
     $('#settingsDialog').showModal();
   });
   $('#closeSettings').addEventListener('click', () => $('#settingsDialog').close());
+  documentModeEl.addEventListener('change', () => {
+    state.settings.mode = documentModeEl.value === 'tournament' ? 'tournament' : 'qr';
+    syncPageFormat();
+    commit();
+  });
+  bracketSizeEl.addEventListener('change', () => {
+    const size = Number(bracketSizeEl.value);
+    if (!BRACKET_SIZES.includes(size)) return;
+    state.settings.bracketSize = size;
+    commit();
+  });
+  bracketOrientationEl.addEventListener('change', () => {
+    state.settings.bracketOrientation = bracketOrientationEl.value === 'landscape' ? 'landscape' : 'portrait';
+    commit();
+  });
   pageFormatEl.addEventListener('change', () => {
     const [orientation, layout] = pageFormatEl.value.split(':');
     state.settings.orientation = orientation;
@@ -104,7 +135,8 @@ async function loadImageFiles() {
 }
 
 function renderAll() {
-  renderEditors();
+  syncPageFormat();
+  if (!isTournament()) renderEditors();
   renderPreview();
   updatePrintPageRule();
   saveLocalState();
@@ -225,6 +257,10 @@ function moveNotice(index, delta) {
 
 function renderPreview() {
   previewAreaEl.innerHTML = '';
+  if (isTournament()) {
+    renderTournamentPreview();
+    return;
+  }
   const perPage = state.settings.layout === 'split' ? 2 : 1;
   const pages = chunk(state.notices, perPage);
   currentPreviewPage = Math.min(currentPreviewPage, Math.max(0, pages.length - 1));
@@ -276,6 +312,67 @@ function renderPreview() {
     fitPreviewText();
     updatePreviewZoom();
   });
+}
+
+function renderTournamentPreview() {
+  const wrap = document.createElement('div');
+  wrap.className = 'preview-page-wrap';
+  const sheet = document.createElement('div');
+  sheet.className = `a4-page tournament-sheet ${state.settings.bracketOrientation}`;
+  const titleLine = document.createElement('div');
+  titleLine.className = 'tournament-title-line';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'tournament-bracket');
+  svg.setAttribute('aria-label', '空欄のトーナメント表');
+  drawTournament(svg, state.settings.bracketSize, state.settings.bracketOrientation);
+  sheet.append(titleLine, svg);
+  wrap.append(sheet);
+  previewAreaEl.append(wrap);
+  pageCountEl.textContent = '1ページ';
+  updatePrintPageRule();
+  requestAnimationFrame(updatePreviewZoom);
+}
+
+// Original tournament-print bracket geometry, retained for all eight formats.
+function drawTournament(svg, n, orientation){
+ const NS='http://www.w3.org/2000/svg';
+ const horizontal=orientation==='landscape';
+ const w=horizontal?281:194,h=horizontal?164:251;
+ svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.replaceChildren();
+ const margin=3,top=3,boxWidth=horizontal?55:54;
+ const addLine=(x1,y1,x2,y2)=>{const el=document.createElementNS(NS,'line');for(const [key,value] of Object.entries({x1,y1,x2,y2}))el.setAttribute(key,value);svg.append(el)};
+ const addBox=(x,y,width,height)=>{const el=document.createElementNS(NS,'rect');for(const [key,value] of Object.entries({x,y,width,height}))el.setAttribute(key,value);svg.append(el)};
+ function side(count,mirror,finishX){
+   const gap=(h-2*top)/count,boxHeight=gap;
+   const start=margin+boxWidth,rounds=Math.log2(count);
+   const step=(finishX-start)/(horizontal?rounds+.7:rounds);
+   const mapX=x=>mirror?w-x:x;
+   let previous=Array.from({length:count},(_,i)=>top+gap*(i+.5));
+   for(const y of previous)addBox(mirror?w-margin-boxWidth:margin,y-boxHeight/2,boxWidth,boxHeight);
+   for(let round=0;round<rounds;round++){
+     const x=start+round*step,join=x+step*(horizontal?1:.68),next=[];
+     for(let i=0;i<previous.length;i+=2){
+       const a=previous[i],b=previous[i+1],middle=(a+b)/2;
+       addLine(mapX(x),a,mapX(join),a);
+       addLine(mapX(x),b,mapX(join),b);
+       addLine(mapX(join),a-1.06,mapX(join),b+1.06);
+       if(!horizontal||round===rounds-1){
+         addLine(mapX(join),middle,mapX(horizontal?finishX:x+step),middle);
+       }
+       next.push(middle);
+     }
+     previous=next;
+   }
+   return {x:mapX(finishX),y:previous[0]};
+ }
+ if(horizontal){
+   const finalEnd=w/2;
+   side(n/2,false,finalEnd);
+   side(n/2,true,finalEnd);
+   addLine(finalEnd,h/2,finalEnd,h/2-8);
+ }else{
+   side(n,false,w-margin-4);
+ }
 }
 
 function createNoticePanel(notice) {
@@ -385,7 +482,7 @@ function updatePreviewZoom() {
 }
 
 function updatePrintPageRule() {
-  const orientation = state.settings.orientation === 'landscape' ? 'landscape' : 'portrait';
+  const orientation = isTournament() ? state.settings.bracketOrientation : state.settings.orientation;
   printPageStyleEl.textContent = `@page { size: A4 ${orientation}; margin: 0; }`;
 }
 
@@ -422,7 +519,9 @@ function printPdf() {
     .replace(/\s+/g, ' ')
     .trim();
 
-  document.title = safeTitle ? `notice_${safeTitle}` : 'notice';
+  document.title = isTournament()
+    ? `tournament-print_${state.settings.bracketSize}枠_${state.settings.bracketOrientation === 'landscape' ? 'A4横' : 'A4縦'}`
+    : safeTitle ? `notice_${safeTitle}` : 'notice';
 
   const restoreTitle = () => {
     document.title = originalTitle;
@@ -465,6 +564,10 @@ function savedLabel(entry) {
   const p = n => String(n).padStart(2, '0');
   const date = Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   const title = String(entry.state.notices[0]?.title || '').trim() || 'タイトルなし';
+  if (entry.state.settings?.mode === 'tournament') {
+    const { bracketSize, bracketOrientation } = entry.state.settings;
+    return `${date}｜トーナメント用紙 ${bracketSize}枠 ${bracketOrientation === 'landscape' ? 'A4横' : 'A4縦'}`;
+  }
   return `${date}｜${title}`;
 }
 
@@ -535,6 +638,9 @@ function normalizeState(raw) {
   return {
     version: DATA_VERSION,
     settings: {
+      mode: raw.settings?.mode === 'tournament' ? 'tournament' : 'qr',
+      bracketSize: BRACKET_SIZES.includes(Number(raw.settings?.bracketSize)) ? Number(raw.settings.bracketSize) : 8,
+      bracketOrientation: raw.settings?.bracketOrientation === 'landscape' ? 'landscape' : 'portrait',
       orientation: raw.settings?.orientation === 'landscape' ? 'landscape' : 'portrait',
       layout: raw.settings?.layout === 'split' ? 'split' : 'single'
     },

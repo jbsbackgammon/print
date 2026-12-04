@@ -24,6 +24,20 @@
             <option value="3">作業3</option>
           </select>
           <span class="jbsui-divider" aria-hidden="true"></span>
+          <select id="documentMode" class="jbsui-select jbsui-action-select" aria-label="掲示物の種類">
+            <option value="qr">QR掲示</option>
+            <option value="tournament">トーナメント用紙</option>
+          </select>
+          <select id="bracketSize" class="jbsui-select jbsui-action-select" aria-label="枠数" hidden>
+            <option value="4">4枠</option>
+            <option value="8" selected>8枠</option>
+            <option value="16">16枠</option>
+            <option value="32">32枠</option>
+          </select>
+          <select id="bracketOrientation" class="jbsui-select jbsui-action-select" aria-label="トーナメント用紙の向き" hidden>
+            <option value="portrait">A4縦</option>
+            <option value="landscape">A4横</option>
+          </select>
           <select id="pageFormat" class="jbsui-select jbsui-action-select" aria-label="用紙・レイアウト">
             <option value="portrait:single">A4縦・1面</option>
             <option value="portrait:split">A4縦・2分割</option>

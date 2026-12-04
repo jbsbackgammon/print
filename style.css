@@ -112,6 +112,40 @@ main { padding: var(--space-8) var(--space-12); }
   font-weight: var(--font-weight-action);
   font-variant-numeric: tabular-nums;
 }
+/* Keep mode-specific controls hidden despite their shared display rules. */
+#pageFormat[hidden], #bracketSize[hidden], #bracketOrientation[hidden],
+.notice-editors[hidden], .add-notice-row[hidden] { display: none !important; }
+
+/* Tournament-print uses the same full A4 sheet as QR notices, with an
+   internal 8mm margin matching the original print page margin. */
+.a4-page.tournament-sheet {
+  display: block;
+  padding: 8mm;
+}
+.tournament-title-line {
+  height: 30mm;
+  border-bottom: 1px solid #222;
+  position: relative;
+}
+.tournament-bracket {
+  display: block;
+  width: 100%;
+  height: calc(100% - 30mm);
+}
+.tournament-bracket line {
+  stroke: #b7bdc5;
+  stroke-width: 8;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+  vector-effect: non-scaling-stroke;
+}
+.tournament-bracket rect {
+  fill: none;
+  stroke: #111;
+  stroke-width: .5;
+  vector-effect: non-scaling-stroke;
+}
+
 .preview-page-wrap { position: relative; transform-origin: top center; }
 .preview-page-hidden {
   position: absolute;
